@@ -7,9 +7,17 @@ import { formatDateTime, formatExecutionTime, formatMemoryUsage } from '../../ut
 import { exportSubmissionsToCsv } from '../../utils/csv.js';
 
 const STATUS_OPTIONS = ['', 'AC', 'WA', 'TLE', 'CE', 'RE', 'IE'];
+const PAGE_SIZE = 20;
 
 export function AdminSubmissionsTab({ problems }) {
   const [submissions, setSubmissions] = useState([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    total_pages: 1,
+  });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [problemFilter, setProblemFilter] = useState('');
@@ -20,22 +28,43 @@ export function AdminSubmissionsTab({ problems }) {
     try {
       setLoading(true);
       setError(null);
-      const list = await adminFetchSubmissions({
+      const result = await adminFetchSubmissions({
         problemId: problemFilter,
         status: statusFilter,
-        limit: 100,
+        page,
+        limit: PAGE_SIZE,
       });
-      setSubmissions(list);
+      setSubmissions(result.submissions);
+      setPagination(result.pagination);
+      if (result.pagination.page !== page) {
+        setPage(result.pagination.page);
+      }
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách bài nộp');
     } finally {
       setLoading(false);
     }
-  }, [problemFilter, statusFilter]);
+  }, [problemFilter, statusFilter, page]);
 
   useEffect(() => {
     loadSubmissions();
   }, [loadSubmissions]);
+
+  function handleProblemFilterChange(value) {
+    setProblemFilter(value);
+    setPage(1);
+  }
+
+  function handleStatusFilterChange(value) {
+    setStatusFilter(value);
+    setPage(1);
+  }
+
+  const totalItems = pagination.total ?? 0;
+  const totalPages = Math.max(1, pagination.total_pages ?? 1);
+  const currentPage = Math.min(Math.max(1, pagination.page ?? page), totalPages);
+  const rangeStart = totalItems === 0 || submissions.length === 0 ? 0 : (currentPage - 1) * pagination.limit + 1;
+  const rangeEnd = rangeStart === 0 ? 0 : rangeStart + submissions.length - 1;
 
   return (
     <div className="admin-section">
@@ -49,7 +78,7 @@ export function AdminSubmissionsTab({ problems }) {
               id="admin-sub-problem-filter"
               name="problem_filter"
               value={problemFilter}
-              onChange={(event) => setProblemFilter(event.target.value)}
+              onChange={(event) => handleProblemFilterChange(event.target.value)}
               className="md-select"
             >
               <option value="">Tất cả bài tập</option>
@@ -69,7 +98,7 @@ export function AdminSubmissionsTab({ problems }) {
               id="admin-sub-status-filter"
               name="status_filter"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => handleStatusFilterChange(event.target.value)}
               className="md-select"
             >
               {STATUS_OPTIONS.map((status) => (
@@ -196,6 +225,45 @@ export function AdminSubmissionsTab({ problems }) {
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="md-pagination" aria-label="Phân trang danh sách bài nộp">
+          <span className="md-pagination-summary">
+            {totalItems === 0 ? (
+              <>Hiển thị 0 / tổng 0 lượt nộp</>
+            ) : (
+              <>
+                Hiển thị <strong>{rangeStart}–{rangeEnd}</strong> / tổng{' '}
+                <strong>{totalItems}</strong> lượt nộp
+              </>
+            )}
+          </span>
+
+          <div className="md-pagination-controls">
+            <button
+              type="button"
+              disabled={loading || currentPage <= 1}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              className="md-btn md-btn-outlined-neutral md-btn-sm"
+            >
+              <MdIcon name="chevron_left" size={18} />
+              <span>Trang trước</span>
+            </button>
+
+            <span className="md-pagination-page md-mono">
+              Trang {currentPage} / {totalPages}
+            </span>
+
+            <button
+              type="button"
+              disabled={loading || totalItems === 0 || currentPage >= totalPages}
+              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              className="md-btn md-btn-outlined-neutral md-btn-sm"
+            >
+              <span>Trang sau</span>
+              <MdIcon name="chevron_right" size={18} />
+            </button>
+          </div>
         </div>
       </div>
 

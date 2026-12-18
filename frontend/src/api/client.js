@@ -180,15 +180,28 @@ export async function adminDeleteTestCase(testCaseId) {
   });
 }
 
-export async function adminFetchSubmissions({ problemId = '', status = '', limit = 100 } = {}) {
+export async function adminFetchSubmissions({
+  problemId = '',
+  status = '',
+  page = 1,
+  limit = 20,
+} = {}) {
   const params = new URLSearchParams();
   if (problemId) params.set('problem_id', String(problemId));
   if (status) params.set('status', String(status));
+  if (page) params.set('page', String(page));
   if (limit) params.set('limit', String(limit));
 
   const queryString = params.toString();
   const data = await request(`/api/admin/submissions${queryString ? `?${queryString}` : ''}`);
-  return data.submissions || [];
+  const submissions = data.submissions || [];
+  const pagination = data.pagination || {
+    page,
+    limit,
+    total: submissions.length,
+    total_pages: 1,
+  };
+  return { submissions, pagination };
 }
 
 export async function adminFetchStats() {

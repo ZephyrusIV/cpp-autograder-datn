@@ -7,7 +7,6 @@ const router = Router();
 
 const MAX_CPU_TIME_LIMIT = 5;
 const MAX_MEMORY_LIMIT_KB = 256000;
-const MAX_STDIN_LENGTH = 512 * 1024;
 
 router.post('/', judgeRateLimiter, async (req, res, next) => {
   try {
@@ -18,14 +17,21 @@ router.post('/', judgeRateLimiter, async (req, res, next) => {
       return;
     }
 
+    if (Buffer.byteLength(source_code, 'utf8') > env.limits.maxSourceBytes) {
+      res.status(400).json({ error: 'Mã nguồn vượt quá dung lượng tối đa cho phép (64 KB).' });
+      return;
+    }
+
     if (stdin !== undefined && stdin !== null && typeof stdin !== 'string') {
       res.status(400).json({ error: 'stdin must be a string' });
       return;
     }
 
     const safeStdin = typeof stdin === 'string' ? stdin : '';
-    if (safeStdin.length > MAX_STDIN_LENGTH) {
-      res.status(400).json({ error: 'stdin exceeds maximum allowed size (512 KB)' });
+    if (Buffer.byteLength(safeStdin, 'utf8') > env.limits.maxStdinBytes) {
+      res.status(400).json({
+        error: 'Dữ liệu đầu vào (stdin) vượt quá dung lượng tối đa cho phép (64 KB).',
+      });
       return;
     }
 

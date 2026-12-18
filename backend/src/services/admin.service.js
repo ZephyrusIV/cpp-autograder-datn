@@ -254,14 +254,14 @@ export async function adminDeleteTestCase(testCaseIdRaw) {
   return result.rowCount > 0;
 }
 
-export async function adminListSubmissions({ problemId, status, limit } = {}) {
+export async function adminListSubmissions({ problemId, status, page, limit } = {}) {
   const conditions = [];
-  const params = [];
+  const filterParams = [];
 
   if (problemId !== undefined && problemId !== '') {
     const parsedProblemId = parsePositiveInt(problemId, 'problem_id');
-    params.push(parsedProblemId);
-    conditions.push(`s.problem_id = $${params.length}`);
+    filterParams.push(parsedProblemId);
+    conditions.push(`s.problem_id = $${filterParams.length}`);
   }
 
   if (status !== undefined && String(status).trim() !== '') {
@@ -269,17 +269,34 @@ export async function adminListSubmissions({ problemId, status, limit } = {}) {
     if (!ALLOWED_STATUSES.has(cleanStatus)) {
       throw createHttpError(400, `Invalid status filter: ${status}`);
     }
-    params.push(cleanStatus);
-    conditions.push(`s.status = $${params.length}`);
+    filterParams.push(cleanStatus);
+    conditions.push(`s.status = $${filterParams.length}`);
   }
 
-  const parsedLimit = limit !== undefined ? Number(limit) : 50;
+  const parsedLimit = limit !== undefined && limit !== '' ? Number(limit) : 20;
   const safeLimit = Number.isInteger(parsedLimit)
-    ? Math.min(Math.max(parsedLimit, 1), 200)
-    : 50;
-  params.push(safeLimit);
+    ? Math.min(Math.max(parsedLimit, 1), 100)
+    : 20;
+
+  const parsedPage = page !== undefined && page !== '' ? Number(page) : 1;
+  const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM submissions s
+     ${whereClause}`,
+    filterParams
+  );
+  const total = countResult.rows[0]?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+  const safePage = Math.min(requestedPage, totalPages);
+  const offset = (safePage - 1) * safeLimit;
+
+  const queryParams = [...filterParams, safeLimit, offset];
+  const limitParamIndex = filterParams.length + 1;
+  const offsetParamIndex = filterParams.length + 2;
+
   const query = `
     SELECT
       s.id,
@@ -302,11 +319,12 @@ export async function adminListSubmissions({ problemId, status, limit } = {}) {
     LEFT JOIN users u ON u.id = s.user_id
     ${whereClause}
     ORDER BY s.created_at DESC, s.id DESC
-    LIMIT $${params.length}
+    LIMIT $${limitParamIndex}
+    OFFSET $${offsetParamIndex}
   `;
 
-  const result = await pool.query(query, params);
-  return result.rows.map((row) => {
+  const result = await pool.query(query, queryParams);
+  const submissions = result.rows.map((row) => {
     const testCaseResults = Array.isArray(row.test_case_results) ? row.test_case_results : [];
     const passedCount = testCaseResults.filter((tc) => tc.status === 'AC').length;
 
@@ -330,6 +348,16 @@ export async function adminListSubmissions({ problemId, status, limit } = {}) {
       updated_at: row.updated_at,
     };
   });
+
+  return {
+    submissions,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      total_pages: totalPages,
+    },
+  };
 }
 
 export async function adminGetStats() {

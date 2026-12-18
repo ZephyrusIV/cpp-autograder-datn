@@ -40,7 +40,7 @@ flowchart LR
 | Phân hệ | Thư mục | Công nghệ chính | Cổng mặc định |
 | --- | --- | --- | --- |
 | **Judger & Database** | `/judge0` | Docker Compose, Judge0 CE `1.13.1`, Redis `7.2.4`, PostgreSQL `16.2` (nội bộ, cách ly), App PostgreSQL `16-alpine` | Judge0: `2358` · App DB: `5432` |
-| **Backend API** | `/backend` | Node.js (ESM), Express, `pg`, `bcryptjs`, `jsonwebtoken`, `multer`, `cors`, `express-rate-limit` | `3000` |
+| **Backend API** | `/backend` | Node.js (ESM), Express, `pg`, `bcryptjs`, `jsonwebtoken`, `multer`, `cors`, `helmet`, `compression`, `express-rate-limit` | `3000` |
 | **Frontend Web UI** | `/frontend` | Vite, React, Pure CSS Material Design 3 (Light & Dark Mode `#0B57D0`), Material Symbols Rounded, `@monaco-editor/react`, `react-router-dom` | `5173` |
 
 ---
@@ -54,9 +54,9 @@ cpp-autograder-datn/
 │   ├── judge0.conf.example
 │   └── .env.example
 ├── backend/                    # REST API, migration/seed SQL và script kiểm thử
-│   ├── sql/                    # 001_init.sql, 002_seed.sql (10 bài C++), 003_auth_users.sql
-│   ├── src/                    # config, db, middleware, routes, services
-│   ├── scripts/                # test-grader.js (AC/WA/TLE/CE), verify-seed-problems.js (10/10 AC)
+│   ├── sql/                    # 001_init.sql, 002_seed.sql (10 bài C++), 003_auth_users.sql, 004_perf_indexes.sql
+│   ├── src/                    # config, db, middleware, routes, services, utils (Concurrency Queue)
+│   ├── scripts/                # test-grader.js, verify-seed-problems.js, benchmark-grader.js
 │   └── .env.example
 ├── frontend/                   # Giao diện sinh viên & phân hệ quản trị giảng viên (MD3 Pure CSS)
 │   ├── src/                    # api, context, components, pages, styles (MD3 tokens), utils
@@ -106,7 +106,7 @@ Copy-Item frontend\.env.example frontend\.env
 Mở và cập nhật các mật khẩu / khóa bí mật khớp nhau trước khi chạy:
 - `judge0\.env` (`APP_DB_PASSWORD`) khớp với `backend\.env` (`DB_PASSWORD`).
 - `judge0\judge0.conf`: đặt `REDIS_PASSWORD` và `POSTGRES_PASSWORD` (không để trống).
-- `backend\.env`: đặt `JWT_SECRET` (khóa ký JWT), kiểm tra `CORS_ORIGIN=http://localhost:5173` và các ngưỡng `RATE_LIMIT_*` (mặc định `15 req / 15 phút` cho Auth và `30 req / phút` cho chấm/chạy thử).
+- `backend\.env`: đặt `JWT_SECRET` (khóa ký JWT), kiểm tra `CORS_ORIGIN=http://localhost:5173`, các biến hiệu năng Judge0 (`JUDGE0_USE_BATCH=true`, `JUDGE0_BATCH_CHUNK_SIZE=20`, `GRADER_CONCURRENCY=4`) và các ngưỡng `RATE_LIMIT_*` (mặc định `15 req / 15 phút` cho Auth và `30 req / phút` cho chấm/chạy thử).
 - `frontend\.env`: kiểm tra `VITE_API_BASE_URL=http://localhost:3000`.
 
 ### Bước 2: Khởi chạy Docker Compose (Judge0 + App PostgreSQL)
@@ -185,7 +185,10 @@ npm.cmd --prefix backend run test:grader
 # 2. Kiểm chứng lời giải C++ chuẩn đạt AC cho toàn bộ 10/10 bài tập đã seed trên Judge0
 npm.cmd --prefix backend run test:seed
 
-# 3. Kiểm tra đóng gói production cho Frontend
+# 3. Đo tải Benchmark chấm đồng thời (mặc định --concurrency=10, kèm đo Fail-fast CE & tự dọn bản ghi tạm)
+npm.cmd --prefix backend run test:benchmark
+
+# 4. Kiểm tra đóng gói production cho Frontend
 npm.cmd --prefix frontend run build
 ```
 
@@ -224,7 +227,7 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | **Admin** | `GET /api/admin/stats` | JWT + `admin` | Thống kê tổng quan (tổng bài tập, sinh viên, lượt nộp, phân bố AC/WA/TLE/CE/RE và tỷ lệ AC theo bài) |
 | **Admin** | `GET/POST /api/admin/problems`, `PUT/DELETE /api/admin/problems/:id` | JWT + `admin` | Quản lý bài tập (xóa an toàn trong transaction) |
 | **Admin** | `GET/POST /api/admin/problems/:id/test-cases`, `DELETE /api/admin/test-cases/:id` | JWT + `admin` | Xem cả test mẫu & ẩn, thêm JSON hoặc **Upload 1 cặp / hàng loạt file `.txt`** |
-| **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi toàn bộ lượt nộp của sinh viên (lọc theo `problem_id`, `status`, hỗ trợ **Xuất CSV UTF-8 BOM** cho Excel) |
+| **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi bài nộp của sinh viên có **phân trang (`page`, `limit`)**, lọc theo `problem_id`, `status`, hỗ trợ **Xuất CSV UTF-8 BOM** cho Excel |
 
 ---
 
@@ -240,12 +243,15 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 
 ### Tiện ích Giảng viên (`/admin`)
 - **Bulk Upload `.txt`**: Chọn nhiều file `.txt` cùng lúc, tự động ghép cặp theo tiền tố tên file, cảnh báo file lẻ chưa ghép được, tùy chọn `is_sample` riêng từng cặp và tải lên tuần tự (kèm chế độ *1 cặp `.txt`* và *Nhập tay*).
+- **Phân trang bảng Theo dõi bài nộp**: Hỗ trợ `page` và `limit` từ Backend (`GET /api/admin/submissions`), thanh điều hướng MD3 hiển thị phạm vi bản ghi, tự về trang 1 khi đổi bộ lọc.
 - **Hộp thoại MD3 xác nhận thao tác xóa**: Xác nhận an toàn trước khi xóa bài tập hoặc xóa test case (hiển thị rõ STT và phân loại Mẫu/Ẩn).
 - **Xuất bảng điểm CSV**: Xuất đúng danh sách bài nộp đang lọc với UTF-8 BOM (`\uFEFF`) và tách riêng 2 cột `Test đạt`, `Tổng test` tương thích chuẩn Microsoft Excel.
 - **Thống kê tổng quan**: Biểu đồ Donut phân bố `AC`/`WA`/`TLE`/`CE`/`RE` (và `IE` nếu có) bằng **Pure SVG** kết hợp **thanh tiến độ tỷ lệ AC theo bài tập thuần CSS** (không cài thư viện biểu đồ ngoài).
 
 ### Hiệu năng & Bảo mật
-- **Fail-fast Compilation Error**: Chấm test case đầu tiên trước; nếu gặp `CE` thì dừng ngay, không gửi các test còn lại sang Judge0.
+- **Judge0 Batch API + Fail-fast CE**: Chấm `testCases[0]` trước để dừng ngay khi `CE`; nếu biên dịch thành công và `JUDGE0_USE_BATCH=true`, gom toàn bộ các test còn lại qua `POST/GET /submissions/batch` (tự động chia chunk `<= 20`) giúp giảm mạnh số HTTP round-trip.
+- **Hàng đợi giới hạn đồng thời (Concurrency Queue)**: Semaphore FIFO thuần JS theo `GRADER_CONCURRENCY=4` giúp xếp hàng mượt khi nhiều sinh viên nộp đồng thời mà không gây quá tải Judge0.
+- **Gia cố Production & DB Indexes**: Bảo vệ HTTP headers bằng `helmet`, nén phản hồi gzip bằng `compression`, giới hạn JSON body (`256 KB`), giới hạn `source_code` / `stdin` (`<= 64 KB`), chỉ mục tổng hợp PostgreSQL (`004_perf_indexes.sql`) và script đo tải `test:benchmark`.
 - **Bảo vệ Rate Limiting (`express-rate-limit`)**: Giới hạn tần suất đăng nhập/đăng ký (`15 req / 15 phút`) và nộp/chạy bài (`30 req / phút`), trả HTTP `429` kèm thông báo tiếng Việt.
 - **Cách ly dữ liệu theo `user_id`**: Lịch sử nộp bài, trạng thái đã giải và bản nháp `localStorage` được tách biệt hoàn toàn theo từng tài khoản; chặn `403` khi truy cập bài nộp của người khác.
 - **Bảo mật dữ liệu test ẩn tuyệt đối ở Backend**: Không bao giờ trả về `input`, `expected_output`, `actual_output` hay `stdout` của test ẩn (`is_sample = false`) ở mọi endpoint sinh viên/công khai.

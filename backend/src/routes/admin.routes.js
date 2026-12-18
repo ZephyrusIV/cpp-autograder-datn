@@ -158,12 +158,13 @@ router.delete('/test-cases/:id', async (req, res, next) => {
 
 router.get('/submissions', async (req, res, next) => {
   try {
-    const submissions = await adminListSubmissions({
+    const result = await adminListSubmissions({
       problemId: req.query.problem_id,
       status: req.query.status,
+      page: req.query.page,
       limit: req.query.limit,
     });
-    res.json({ submissions });
+    res.json(result);
   } catch (error) {
     next(error);
   }

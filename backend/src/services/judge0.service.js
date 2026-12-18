@@ -43,7 +43,7 @@ export function mapJudge0Status(statusId) {
   }
 }
 
-export async function submitToJudge0({
+function buildJudge0Payload({
   sourceCode,
   languageId,
   stdin = '',
@@ -66,6 +66,28 @@ export async function submitToJudge0({
   if (expectedOutput !== undefined && expectedOutput !== null) {
     payload.expected_output = encodeBase64(expectedOutput);
   }
+
+  return payload;
+}
+
+function formatJudge0Result(data) {
+  const statusId = data.status?.id;
+  return {
+    token: data.token ?? null,
+    status: mapJudge0Status(statusId),
+    judge0_status_id: statusId ?? null,
+    judge0_status_description: data.status?.description ?? null,
+    time: data.time !== null && data.time !== undefined ? Number(data.time) : null,
+    memory: data.memory !== null && data.memory !== undefined ? Number(data.memory) : null,
+    stdout: decodeBase64(data.stdout),
+    stderr: decodeBase64(data.stderr),
+    compile_output: decodeBase64(data.compile_output),
+    message: decodeBase64(data.message),
+  };
+}
+
+export async function submitToJudge0(params) {
+  const payload = buildJudge0Payload(params);
 
   const response = await fetch(`${env.judge0.url}/submissions?base64_encoded=true&wait=false`, {
     method: 'POST',
@@ -102,18 +124,7 @@ export async function pollJudge0Result(token) {
     const statusId = data.status?.id;
 
     if (typeof statusId === 'number' && statusId >= TERMINAL_MIN_STATUS_ID) {
-      return {
-        token: data.token,
-        status: mapJudge0Status(statusId),
-        judge0_status_id: statusId,
-        judge0_status_description: data.status?.description ?? null,
-        time: data.time !== null && data.time !== undefined ? Number(data.time) : null,
-        memory: data.memory !== null && data.memory !== undefined ? Number(data.memory) : null,
-        stdout: decodeBase64(data.stdout),
-        stderr: decodeBase64(data.stderr),
-        compile_output: decodeBase64(data.compile_output),
-        message: decodeBase64(data.message),
-      };
+      return formatJudge0Result(data);
     }
 
     await sleep(env.judge0.pollIntervalMs);
@@ -125,4 +136,112 @@ export async function pollJudge0Result(token) {
 export async function runTestCaseOnJudge0(params) {
   const token = await submitToJudge0(params);
   return pollJudge0Result(token);
+}
+
+async function submitBatchToJudge0(items) {
+  const submissions = items.map(buildJudge0Payload);
+
+  const response = await fetch(`${env.judge0.url}/submissions/batch?base64_encoded=true`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ submissions }),
+  });
+
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Judge0 batch submission failed (${response.status}): ${body}`);
+  }
+
+  const data = await response.json();
+  if (!Array.isArray(data) || data.length !== items.length) {
+    throw new Error(
+      `Judge0 batch submission returned unexpected token count (expected ${items.length})`
+    );
+  }
+
+  const tokens = data.map((entry, idx) => {
+    if (!entry?.token) {
+      throw new Error(`Judge0 batch submission missing token at index ${idx}`);
+    }
+    return entry.token;
+  });
+
+  return tokens;
+}
+
+async function pollJudge0BatchResults(tokens) {
+  const pendingTokens = new Set(tokens);
+  const resultsByToken = new Map();
+  const deadline = Date.now() + env.judge0.pollTimeoutMs;
+
+  while (pendingTokens.size > 0 && Date.now() < deadline) {
+    const tokenQuery = encodeURIComponent(Array.from(pendingTokens).join(','));
+    const response = await fetch(
+      `${env.judge0.url}/submissions/batch?tokens=${tokenQuery}&base64_encoded=true&fields=${RESULT_FIELDS}`
+    );
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(`Judge0 batch polling failed (${response.status}): ${body}`);
+    }
+
+    const data = await response.json();
+    const batchItems = Array.isArray(data?.submissions) ? data.submissions : [];
+
+    for (const item of batchItems) {
+      const itemToken = item?.token;
+      const statusId = item?.status?.id;
+      if (
+        typeof itemToken === 'string' &&
+        itemToken.length > 0 &&
+        typeof statusId === 'number' &&
+        statusId >= TERMINAL_MIN_STATUS_ID
+      ) {
+        resultsByToken.set(itemToken, formatJudge0Result(item));
+        pendingTokens.delete(itemToken);
+      }
+    }
+
+    if (pendingTokens.size > 0) {
+      await sleep(env.judge0.pollIntervalMs);
+    }
+  }
+
+  if (pendingTokens.size > 0) {
+    throw new Error(
+      `Judge0 batch polling timed out after ${env.judge0.pollTimeoutMs}ms (${pendingTokens.size}/${tokens.length} pending)`
+    );
+  }
+
+  return tokens.map((token) => {
+    const result = resultsByToken.get(token);
+    if (!result) {
+      throw new Error(`Judge0 batch polling missing decoded result for token ${token}`);
+    }
+    return result;
+  });
+}
+
+export async function gradeBatchWithJudge0(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return [];
+  }
+
+  const chunkSize = env.judge0.batchChunkSize;
+  const allResults = [];
+
+  for (let offset = 0; offset < items.length; offset += chunkSize) {
+    const chunk = items.slice(offset, offset + chunkSize);
+    const tokens = await submitBatchToJudge0(chunk);
+    const chunkResults = await pollJudge0BatchResults(tokens);
+    allResults.push(...chunkResults);
+  }
+
+  if (allResults.length !== items.length) {
+    throw new Error(
+      `Judge0 batch grading count mismatch: expected ${items.length}, received ${allResults.length}`
+    );
+  }
+
+  return allResults;
 }

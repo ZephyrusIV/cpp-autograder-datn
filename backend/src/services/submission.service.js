@@ -1,9 +1,15 @@
 import { pool } from '../db/pool.js';
 import { env } from '../config/env.js';
-import { runTestCaseOnJudge0 } from './judge0.service.js';
+import { createConcurrencyQueue } from '../utils/concurrencyQueue.js';
+import { gradeBatchWithJudge0, runTestCaseOnJudge0 } from './judge0.service.js';
 
 const VERDICT_PRIORITY = ['CE', 'IE', 'TLE', 'RE', 'WA', 'AC'];
 const SAMPLE_TEXT_MAX_LEN = 2000;
+const graderQueue = createConcurrencyQueue(env.grader.concurrency);
+
+export function getGraderQueueStats() {
+  return graderQueue.getStats();
+}
 
 function createHttpError(statusCode, message) {
   const error = new Error(message);
@@ -92,6 +98,9 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
   if (typeof sourceCode !== 'string' || sourceCode.trim().length === 0) {
     throw createHttpError(400, 'source_code must be a non-empty string');
   }
+  if (Buffer.byteLength(sourceCode, 'utf8') > env.limits.maxSourceBytes) {
+    throw createHttpError(400, 'Mã nguồn vượt quá dung lượng tối đa cho phép (64 KB).');
+  }
 
   const resolvedLanguageId = languageId !== undefined ? Number(languageId) : env.judge0.cppLanguageId;
   if (!Number.isInteger(resolvedLanguageId) || resolvedLanguageId <= 0) {
@@ -128,16 +137,7 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
   const submissionId = insertResult.rows[0].id;
 
   try {
-    const evaluateSingleTestCase = async (tc) => {
-      const result = await runTestCaseOnJudge0({
-        sourceCode,
-        languageId: resolvedLanguageId,
-        stdin: tc.input,
-        expectedOutput: tc.expected_output,
-        cpuTimeLimit: problem.time_limit,
-        memoryLimit: problem.memory_limit,
-      });
-
+    const formatEvaluatedTestCase = (tc, result) => {
       const isSample = Boolean(tc.is_sample);
       return sanitizeTestCaseResult({
         test_case_id: tc.id,
@@ -154,41 +154,68 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
       });
     };
 
-    const [firstTestCase, ...remainingTestCases] = testCases;
-    const firstResult = await evaluateSingleTestCase(firstTestCase);
+    const buildJudge0Params = (tc) => ({
+      sourceCode,
+      languageId: resolvedLanguageId,
+      stdin: tc.input,
+      expectedOutput: tc.expected_output,
+      cpuTimeLimit: problem.time_limit,
+      memoryLimit: problem.memory_limit,
+    });
 
-    let rawResults;
-    if (firstResult.status === 'CE') {
-      const skippedResults = remainingTestCases.map((tc) => {
-        const isSample = Boolean(tc.is_sample);
-        return sanitizeTestCaseResult({
-          test_case_id: tc.id,
-          order_index: tc.order_index,
-          is_sample: isSample,
-          token: null,
-          status: 'CE',
-          judge0_status_id: firstResult.judge0_status_id,
-          judge0_status_description: firstResult.judge0_status_description,
-          time: null,
-          memory: null,
-          compile_output: firstResult.compile_output,
-          message: firstResult.message,
-          ...(isSample
-            ? {
-                input: tc.input,
-                expected_output: tc.expected_output,
-                actual_output: null,
-              }
-            : {}),
+    const rawResults = await graderQueue.run(async () => {
+      const [firstTestCase, ...remainingTestCases] = testCases;
+      const firstJudge0Result = await runTestCaseOnJudge0(buildJudge0Params(firstTestCase));
+      const firstResult = formatEvaluatedTestCase(firstTestCase, firstJudge0Result);
+
+      if (firstResult.status === 'CE') {
+        const skippedResults = remainingTestCases.map((tc) => {
+          const isSample = Boolean(tc.is_sample);
+          return sanitizeTestCaseResult({
+            test_case_id: tc.id,
+            order_index: tc.order_index,
+            is_sample: isSample,
+            token: null,
+            status: 'CE',
+            judge0_status_id: firstResult.judge0_status_id,
+            judge0_status_description: firstResult.judge0_status_description,
+            time: null,
+            memory: null,
+            compile_output: firstResult.compile_output,
+            message: firstResult.message,
+            ...(isSample
+              ? {
+                  input: tc.input,
+                  expected_output: tc.expected_output,
+                  actual_output: null,
+                }
+              : {}),
+          });
         });
-      });
-      rawResults = [firstResult, ...skippedResults];
-    } else {
+        return [firstResult, ...skippedResults];
+      }
+
+      if (remainingTestCases.length === 0) {
+        return [firstResult];
+      }
+
+      if (env.judge0.useBatch) {
+        const batchParams = remainingTestCases.map(buildJudge0Params);
+        const batchResults = await gradeBatchWithJudge0(batchParams);
+        const formattedRemaining = remainingTestCases.map((tc, index) =>
+          formatEvaluatedTestCase(tc, batchResults[index])
+        );
+        return [firstResult, ...formattedRemaining];
+      }
+
       const remainingResults = await Promise.all(
-        remainingTestCases.map((tc) => evaluateSingleTestCase(tc))
+        remainingTestCases.map(async (tc) => {
+          const singleResult = await runTestCaseOnJudge0(buildJudge0Params(tc));
+          return formatEvaluatedTestCase(tc, singleResult);
+        })
       );
-      rawResults = [firstResult, ...remainingResults];
-    }
+      return [firstResult, ...remainingResults];
+    });
 
     const overallStatus = aggregateVerdict(rawResults);
     const times = rawResults.map((r) => r.time).filter((t) => typeof t === 'number' && !Number.isNaN(t));
