@@ -141,7 +141,11 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
   }
 }
 
-export async function listSubmissions({ problemId, limit } = {}) {
+export async function listSubmissions({ problemId, limit, userId = null } = {}) {
+  if (!userId) {
+    return [];
+  }
+
   const parsedLimit = limit !== undefined ? Number(limit) : 20;
   const safeLimit = Number.isInteger(parsedLimit)
     ? Math.min(Math.max(parsedLimit, 1), 50)
@@ -156,10 +160,10 @@ export async function listSubmissions({ problemId, limit } = {}) {
     const result = await pool.query(
       `SELECT *
        FROM submissions
-       WHERE problem_id = $1
+       WHERE user_id = $1 AND problem_id = $2
        ORDER BY created_at DESC, id DESC
-       LIMIT $2`,
-      [parsedProblemId, safeLimit]
+       LIMIT $3`,
+      [userId, parsedProblemId, safeLimit]
     );
     return result.rows.map(formatSubmissionRow);
   }
@@ -167,9 +171,10 @@ export async function listSubmissions({ problemId, limit } = {}) {
   const result = await pool.query(
     `SELECT *
      FROM submissions
+     WHERE user_id = $1
      ORDER BY created_at DESC, id DESC
-     LIMIT $1`,
-    [safeLimit]
+     LIMIT $2`,
+    [userId, safeLimit]
   );
   return result.rows.map(formatSubmissionRow);
 }

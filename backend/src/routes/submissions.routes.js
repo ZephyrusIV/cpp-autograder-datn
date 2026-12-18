@@ -8,11 +8,12 @@ import {
 
 const router = Router();
 
-router.get('/', async (req, res, next) => {
+router.get('/', optionalAuth, async (req, res, next) => {
   try {
     const submissions = await listSubmissions({
       problemId: req.query.problem_id,
       limit: req.query.limit,
+      userId: req.user?.id ?? null,
     });
     res.json({ submissions });
   } catch (error) {
@@ -35,13 +36,23 @@ router.post('/', optionalAuth, async (req, res, next) => {
   }
 });
 
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', optionalAuth, async (req, res, next) => {
   try {
     const submission = await getSubmissionById(req.params.id);
     if (!submission) {
       res.status(404).json({ error: `Submission ${req.params.id} not found` });
       return;
     }
+
+    if (submission.user_id !== null) {
+      const isOwner = req.user && req.user.id === submission.user_id;
+      const isAdmin = req.user && req.user.role === 'admin';
+      if (!isOwner && !isAdmin) {
+        res.status(403).json({ error: 'You do not have permission to view this submission' });
+        return;
+      }
+    }
+
     res.json(submission);
   } catch (error) {
     next(error);

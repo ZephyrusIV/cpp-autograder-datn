@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { pool } from '../src/db/pool.js';
 
 dotenv.config();
 
@@ -219,47 +220,60 @@ async function run() {
   const { problems } = await listRes.json();
   const byTitle = new Map(problems.map((p) => [p.title, p]));
 
+  const createdSubmissionIds = [];
   let passed = 0;
-  for (const item of REFERENCE_SOLUTIONS) {
-    const problem = byTitle.get(item.title);
-    if (!problem) {
-      console.error(`[FAIL] Missing problem in DB: "${item.title}"`);
-      continue;
+
+  try {
+    for (const item of REFERENCE_SOLUTIONS) {
+      const problem = byTitle.get(item.title);
+      if (!problem) {
+        console.error(`[FAIL] Missing problem in DB: "${item.title}"`);
+        continue;
+      }
+
+      const res = await fetch(`${BASE_URL}/api/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          problem_id: problem.id,
+          source_code: item.sourceCode,
+        }),
+      });
+      const data = await res.json();
+      if (data?.id) {
+        createdSubmissionIds.push(data.id);
+      }
+
+      const isAc =
+        res.ok &&
+        data.status === 'AC' &&
+        data.total_test_cases >= 5 &&
+        data.passed_test_cases === data.total_test_cases;
+
+      if (isAc) {
+        passed += 1;
+        console.log(
+          `[PASS] #${problem.id} ${problem.title} (${problem.difficulty}) -> ` +
+            `status=${data.status}, passed=${data.passed_test_cases}/${data.total_test_cases}, ` +
+            `time=${data.execution_time}s, mem=${data.memory_used}KB`
+        );
+      } else {
+        console.error(
+          `[FAIL] #${problem.id} ${problem.title} -> HTTP ${res.status}, status=${data.status}, ` +
+            `passed=${data.passed_test_cases}/${data.total_test_cases}`
+        );
+        console.error(JSON.stringify(data, null, 2));
+      }
     }
-
-    const res = await fetch(`${BASE_URL}/api/submissions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        problem_id: problem.id,
-        source_code: item.sourceCode,
-      }),
-    });
-    const data = await res.json();
-
-    const isAc =
-      res.ok &&
-      data.status === 'AC' &&
-      data.total_test_cases >= 5 &&
-      data.passed_test_cases === data.total_test_cases;
-
-    if (isAc) {
-      passed += 1;
-      console.log(
-        `[PASS] #${problem.id} ${problem.title} (${problem.difficulty}) -> ` +
-          `status=${data.status}, passed=${data.passed_test_cases}/${data.total_test_cases}, ` +
-          `time=${data.execution_time}s, mem=${data.memory_used}KB`
-      );
-    } else {
-      console.error(
-        `[FAIL] #${problem.id} ${problem.title} -> HTTP ${res.status}, status=${data.status}, ` +
-          `passed=${data.passed_test_cases}/${data.total_test_cases}`
-      );
-      console.error(JSON.stringify(data, null, 2));
+  } finally {
+    if (createdSubmissionIds.length > 0) {
+      await pool.query('DELETE FROM submissions WHERE id = ANY($1::int[])', [createdSubmissionIds]);
+      console.log(`\nCleaned up ${createdSubmissionIds.length} temporary verification submissions.`);
     }
+    await pool.end();
   }
 
-  console.log(`\nSummary: ${passed}/${REFERENCE_SOLUTIONS.length} seeded problems achieved AC.`);
+  console.log(`Summary: ${passed}/${REFERENCE_SOLUTIONS.length} seeded problems achieved AC.`);
   if (passed !== REFERENCE_SOLUTIONS.length) {
     process.exit(1);
   }

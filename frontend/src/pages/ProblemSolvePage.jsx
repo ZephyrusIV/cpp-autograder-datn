@@ -18,6 +18,7 @@ import {
   fetchSubmissionsByProblem,
   submitSolution,
 } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { DifficultyBadge } from '../components/StatusBadge.jsx';
 import { SampleTestTable } from '../components/SampleTestTable.jsx';
 import { SubmissionHistory } from '../components/SubmissionHistory.jsx';
@@ -37,12 +38,14 @@ int main() {
 }
 `;
 
-function getDraftStorageKey(problemId) {
-  return `cpp_autograder_draft_${problemId}`;
+function getDraftStorageKey(userId, problemId) {
+  return `cpp_autograder_draft_${userId ?? 'guest'}_${problemId}`;
 }
 
 export function ProblemSolvePage() {
   const { id } = useParams();
+  const { user, isAuthenticated } = useAuth();
+  const userId = user?.id ?? null;
 
   const [problem, setProblem] = useState(null);
   const [loadingProblem, setLoadingProblem] = useState(true);
@@ -54,7 +57,7 @@ export function ProblemSolvePage() {
 
   const [code, setCode] = useState(() => {
     try {
-      return localStorage.getItem(getDraftStorageKey(id)) || DEFAULT_CPP_TEMPLATE;
+      return localStorage.getItem(getDraftStorageKey(userId, id)) || DEFAULT_CPP_TEMPLATE;
     } catch {
       return DEFAULT_CPP_TEMPLATE;
     }
@@ -64,7 +67,13 @@ export function ProblemSolvePage() {
   const [submitError, setSubmitError] = useState(null);
   const [activeSubmission, setActiveSubmission] = useState(null);
 
-  const loadHistory = useCallback(async (problemId) => {
+  const loadHistory = useCallback(async (problemId, authenticated) => {
+    if (!authenticated) {
+      setHistory([]);
+      setLoadingHistory(false);
+      return;
+    }
+
     try {
       setLoadingHistory(true);
       const list = await fetchSubmissionsByProblem(problemId, 20);
@@ -79,18 +88,7 @@ export function ProblemSolvePage() {
   useEffect(() => {
     let active = true;
 
-    try {
-      const saved = localStorage.getItem(getDraftStorageKey(id));
-      setCode(saved || DEFAULT_CPP_TEMPLATE);
-    } catch {
-      setCode(DEFAULT_CPP_TEMPLATE);
-    }
-
-    setActiveSubmission(null);
-    setSubmitError(null);
-    setActiveTab('statement');
-
-    async function load() {
+    async function loadProblem() {
       try {
         setLoadingProblem(true);
         setProblemError(null);
@@ -109,19 +107,32 @@ export function ProblemSolvePage() {
       }
     }
 
-    load();
-    loadHistory(id);
+    setActiveTab('statement');
+    loadProblem();
 
     return () => {
       active = false;
     };
-  }, [id, loadHistory]);
+  }, [id]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(getDraftStorageKey(userId, id));
+      setCode(saved || DEFAULT_CPP_TEMPLATE);
+    } catch {
+      setCode(DEFAULT_CPP_TEMPLATE);
+    }
+
+    setActiveSubmission(null);
+    setSubmitError(null);
+    loadHistory(id, isAuthenticated);
+  }, [id, userId, isAuthenticated, loadHistory]);
 
   function handleCodeChange(value) {
     const nextCode = value ?? '';
     setCode(nextCode);
     try {
-      localStorage.setItem(getDraftStorageKey(id), nextCode);
+      localStorage.setItem(getDraftStorageKey(userId, id), nextCode);
     } catch {
       // Ignore storage quota errors
     }
@@ -143,7 +154,7 @@ export function ProblemSolvePage() {
         sourceCode: code,
       });
       setActiveSubmission(result);
-      await loadHistory(id);
+      await loadHistory(id, isAuthenticated);
     } catch (err) {
       setSubmitError(err.message || 'Có lỗi xảy ra khi gửi bài');
     } finally {
@@ -281,6 +292,19 @@ export function ProblemSolvePage() {
                   </div>
                   <SampleTestTable samples={problem.sample_test_cases} />
                 </div>
+              </div>
+            ) : !isAuthenticated ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+                <History className="mb-2 h-8 w-8 text-slate-400" />
+                <p className="text-sm font-medium text-slate-700">
+                  Đăng nhập để lưu và xem lại lịch sử nộp bài của bạn.
+                </p>
+                <Link
+                  to="/login"
+                  className="mt-4 inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                >
+                  Đăng nhập ngay
+                </Link>
               </div>
             ) : (
               <SubmissionHistory
