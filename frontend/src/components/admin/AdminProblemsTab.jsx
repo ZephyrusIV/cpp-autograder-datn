@@ -1,20 +1,12 @@
 import { useState } from 'react';
 import {
-  AlertCircle,
-  CheckCircle2,
-  FlaskConical,
-  Loader2,
-  Pencil,
-  Plus,
-  Trash2,
-  X,
-} from 'lucide-react';
-import {
   adminCreateProblem,
   adminDeleteProblem,
   adminUpdateProblem,
 } from '../../api/client.js';
 import { DifficultyBadge } from '../StatusBadge.jsx';
+import { MdIcon } from '../MdIcon.jsx';
+import { MdDialog } from '../MdDialog.jsx';
 import { formatMemoryLimit } from '../../utils/format.js';
 
 const EMPTY_FORM = {
@@ -35,8 +27,8 @@ export function AdminProblemsTab({
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   function openCreateForm() {
@@ -83,7 +75,10 @@ export function AdminProblemsTab({
         setFeedback({ type: 'success', text: `Đã cập nhật bài tập #${editingId}.` });
       } else {
         const created = await adminCreateProblem(payload);
-        setFeedback({ type: 'success', text: `Đã tạo bài tập mới #${created.id}: ${created.title}.` });
+        setFeedback({
+          type: 'success',
+          text: `Đã tạo bài tập mới #${created.id}: ${created.title}.`,
+        });
       }
       closeForm();
       await onRefresh();
@@ -94,79 +89,75 @@ export function AdminProblemsTab({
     }
   }
 
-  async function handleDelete(problemId) {
+  async function handleConfirmDelete() {
+    if (!deleteTarget) {
+      return;
+    }
+    const targetId = deleteTarget.id;
     try {
-      setDeletingId(problemId);
+      setDeleting(true);
       setFeedback(null);
-      await adminDeleteProblem(problemId);
-      setConfirmDeleteId(null);
-      setFeedback({ type: 'success', text: `Đã xóa bài tập #${problemId} cùng toàn bộ dữ liệu liên quan.` });
+      await adminDeleteProblem(targetId);
+      setDeleteTarget(null);
+      setFeedback({
+        type: 'success',
+        text: `Đã xóa bài tập #${targetId} cùng toàn bộ dữ liệu liên quan.`,
+      });
       await onRefresh();
     } catch (err) {
       setFeedback({ type: 'error', text: err.message || 'Không thể xóa bài tập' });
+      setDeleteTarget(null);
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="admin-section">
+      <div className="admin-section-bar">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Danh sách bài tập ({problems.length})</h2>
-          <p className="text-xs text-slate-500">
+          <h2 style={{ fontSize: 18, fontWeight: 700 }}>Danh sách bài tập ({problems.length})</h2>
+          <p style={{ marginTop: 2, fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)' }}>
             Tạo mới, chỉnh sửa đề bài hoặc quản lý giới hạn thời gian và bộ nhớ.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateForm}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          Thêm bài tập mới
+        <button type="button" onClick={openCreateForm} className="md-btn md-btn-filled">
+          <MdIcon name="add" size={18} />
+          <span>Thêm bài tập mới</span>
         </button>
       </div>
 
       {feedback && (
         <div
-          className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
+          className={`md-alert ${
+            feedback.type === 'success' ? 'md-alert-success' : 'md-alert-error'
           }`}
         >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-          ) : (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-          )}
+          <MdIcon name={feedback.type === 'success' ? 'check_circle' : 'error'} size={18} filled />
           <span>{feedback.text}</span>
         </div>
       )}
 
       {showForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-xs"
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
+        <form onSubmit={handleSubmit} className="admin-form-card">
+          <div className="admin-section-bar" style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 600 }}>
               {editingId ? `Chỉnh sửa bài tập #${editingId}` : 'Tạo bài tập C++ mới'}
             </h3>
             <button
               type="button"
               onClick={closeForm}
-              className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+              className="md-icon-btn"
+              aria-label="Đóng biểu mẫu"
             >
-              <X className="h-4 w-4" />
+              <MdIcon name="close" size={20} />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-            <div className="sm:col-span-2">
-              <label htmlFor="admin-problem-title" className="mb-1 block text-xs font-semibold text-slate-700">
+          <div className="admin-form-grid">
+            <div className="md-field admin-span-2">
+              <label htmlFor="admin-problem-title" className="md-field-label">
                 Tiêu đề bài tập
               </label>
               <input
@@ -177,12 +168,12 @@ export function AdminProblemsTab({
                 value={form.title}
                 onChange={(event) => setForm({ ...form, title: event.target.value })}
                 placeholder="Ví dụ: Tính giai thừa N!"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+                className="md-input"
               />
             </div>
 
-            <div>
-              <label htmlFor="admin-problem-difficulty" className="mb-1 block text-xs font-semibold text-slate-700">
+            <div className="md-field">
+              <label htmlFor="admin-problem-difficulty" className="md-field-label">
                 Độ khó
               </label>
               <select
@@ -190,7 +181,7 @@ export function AdminProblemsTab({
                 name="difficulty"
                 value={form.difficulty}
                 onChange={(event) => setForm({ ...form, difficulty: event.target.value })}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+                className="md-select"
               >
                 <option value="Easy">Easy</option>
                 <option value="Medium">Medium</option>
@@ -198,9 +189,9 @@ export function AdminProblemsTab({
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="admin-problem-time" className="mb-1 block text-xs font-semibold text-slate-700">
+            <div className="admin-limits-pair">
+              <div className="md-field">
+                <label htmlFor="admin-problem-time" className="md-field-label">
                   Time (s)
                 </label>
                 <input
@@ -213,11 +204,11 @@ export function AdminProblemsTab({
                   required
                   value={form.time_limit}
                   onChange={(event) => setForm({ ...form, time_limit: event.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+                  className="md-input"
                 />
               </div>
-              <div>
-                <label htmlFor="admin-problem-memory" className="mb-1 block text-xs font-semibold text-slate-700">
+              <div className="md-field">
+                <label htmlFor="admin-problem-memory" className="md-field-label">
                   Mem (KB)
                 </label>
                 <input
@@ -230,13 +221,13 @@ export function AdminProblemsTab({
                   required
                   value={form.memory_limit}
                   onChange={(event) => setForm({ ...form, memory_limit: event.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+                  className="md-input"
                 />
               </div>
             </div>
 
-            <div className="sm:col-span-4">
-              <label htmlFor="admin-problem-description" className="mb-1 block text-xs font-semibold text-slate-700">
+            <div className="md-field admin-span-4">
+              <label htmlFor="admin-problem-description" className="md-field-label">
                 Mô tả đề bài (Input / Output / Giới hạn)
               </label>
               <textarea
@@ -247,128 +238,118 @@ export function AdminProblemsTab({
                 value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
                 placeholder="Nhập nội dung mô tả bài toán..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+                className="md-textarea"
               />
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={closeForm}
-              className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
+          <div className="admin-form-footer" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" onClick={closeForm} className="md-btn md-btn-text">
               Hủy
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {editingId ? 'Lưu thay đổi' : 'Tạo bài tập'}
+            <button type="submit" disabled={saving} className="md-btn md-btn-filled">
+              {saving && <MdIcon name="progress_activity" size={16} className="md-spin" />}
+              <span>{editingId ? 'Lưu thay đổi' : 'Tạo bài tập'}</span>
             </button>
           </div>
         </form>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+      <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div className="md-table-wrap">
+          <table className="md-table">
+            <thead>
               <tr>
-                <th className="w-16 px-4 py-3 font-semibold">#</th>
-                <th className="px-4 py-3 font-semibold">Tiêu đề</th>
-                <th className="px-4 py-3 font-semibold">Độ khó</th>
-                <th className="px-4 py-3 font-semibold">Giới hạn</th>
-                <th className="px-4 py-3 font-semibold">Test cases</th>
-                <th className="px-4 py-3 font-semibold">Lượt nộp</th>
-                <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
+                <th style={{ width: 64 }}>#</th>
+                <th>Tiêu đề</th>
+                <th>Độ khó</th>
+                <th>Giới hạn</th>
+                <th>Test cases</th>
+                <th>Lượt nộp</th>
+                <th className="md-align-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {loading ? (
                 [1, 2, 3].map((row) => (
                   <tr key={row}>
-                    <td colSpan={7} className="px-4 py-4">
-                      <div className="h-5 animate-pulse rounded bg-slate-100" />
+                    <td colSpan={7}>
+                      <div className="md-skeleton" style={{ height: 22 }} />
                     </td>
                   </tr>
                 ))
               ) : problems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td
+                    colSpan={7}
+                    style={{
+                      textAlign: 'center',
+                      padding: '40px 20px',
+                      color: 'var(--md-sys-color-on-surface-variant)',
+                    }}
+                  >
                     Chưa có bài tập nào.
                   </td>
                 </tr>
               ) : (
                 problems.map((problem) => (
-                  <tr key={problem.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-500">
+                  <tr key={problem.id}>
+                    <td
+                      className="md-mono"
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: 'var(--md-sys-color-on-surface-variant)',
+                      }}
+                    >
                       #{problem.id}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-slate-900">{problem.title}</td>
-                    <td className="px-4 py-3.5">
+                    <td style={{ fontWeight: 600 }}>{problem.title}</td>
+                    <td>
                       <DifficultyBadge difficulty={problem.difficulty} />
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600">
-                      {Number(problem.time_limit).toFixed(2)}s · {formatMemoryLimit(problem.memory_limit)}
+                    <td style={{ fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      {Number(problem.time_limit).toFixed(2)}s ·{' '}
+                      {formatMemoryLimit(problem.memory_limit)}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600">
-                      <span className="font-medium text-sky-700">{problem.sample_test_cases_count} mẫu</span>
+                    <td style={{ fontSize: 13 }}>
+                      <span style={{ fontWeight: 600, color: 'var(--md-sys-color-secondary)' }}>
+                        {problem.sample_test_cases_count} mẫu
+                      </span>
                       {' · '}
-                      <span className="font-medium text-slate-700">{problem.hidden_test_cases_count} ẩn</span>
+                      <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                        {problem.hidden_test_cases_count} ẩn
+                      </span>
                     </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-700">
+                    <td className="md-mono" style={{ fontSize: 13 }}>
                       {problem.submissions_count}
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="md-align-right">
+                      <div className="admin-row-actions">
                         <button
                           type="button"
                           onClick={() => onSelectForTestCases(problem.id)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          className="md-btn md-btn-tonal md-btn-sm"
                         >
-                          <FlaskConical className="h-3.5 w-3.5 text-indigo-600" />
-                          Test
+                          <MdIcon name="science" size={16} />
+                          <span>Test</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditForm(problem)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          className="md-btn md-btn-outlined-neutral md-btn-sm"
                         >
-                          <Pencil className="h-3.5 w-3.5 text-amber-600" />
-                          Sửa
+                          <MdIcon name="edit" size={16} />
+                          <span>Sửa</span>
                         </button>
-
-                        {confirmDeleteId === problem.id ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={deletingId === problem.id}
-                              onClick={() => handleDelete(problem.id)}
-                              className="cursor-pointer rounded-md bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-                            >
-                              {deletingId === problem.id ? 'Đang xóa...' : 'Xác nhận'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100"
-                            >
-                              Hủy
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(problem.id)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Xóa
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(problem)}
+                          className="md-btn md-btn-danger-tonal md-btn-sm"
+                        >
+                          <MdIcon name="delete" size={16} />
+                          <span>Xóa</span>
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -378,6 +359,43 @@ export function AdminProblemsTab({
           </table>
         </div>
       </div>
+
+      <MdDialog
+        open={Boolean(deleteTarget)}
+        size="sm"
+        title="Xác nhận xóa bài tập?"
+        subtitle={deleteTarget ? `#${deleteTarget.id} — ${deleteTarget.title}` : undefined}
+        icon={<MdIcon name="delete" size={22} />}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+              className="md-btn md-btn-text"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="md-btn md-btn-danger"
+            >
+              {deleting && <MdIcon name="progress_activity" size={16} className="md-spin" />}
+              <span>{deleting ? 'Đang xóa...' : 'Xóa bài tập'}</span>
+            </button>
+          </>
+        }
+      >
+        <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--md-sys-color-on-surface-variant)' }}>
+          Thao tác này sẽ xóa vĩnh viễn bài tập cùng toàn bộ{' '}
+          <strong>{deleteTarget?.total_test_cases ?? 0} test cases</strong> và{' '}
+          <strong>{deleteTarget?.submissions_count ?? 0} lượt nộp bài</strong> liên quan trong cùng
+          giao dịch. Không thể hoàn tác.
+        </p>
+      </MdDialog>
     </div>
   );
 }

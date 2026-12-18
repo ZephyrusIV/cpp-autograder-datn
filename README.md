@@ -1,6 +1,6 @@
 # C++ AutoGrader — Hệ thống chấm bài lập trình C++ tự động
 
-Hệ thống web chấm bài lập trình C++ tự động phục vụ giảng dạy và luyện tập thuật toán, tích hợp sandbox **Judge0 CE**, cơ sở dữ liệu **PostgreSQL**, backend **Node.js + Express** (xác thực JWT & phân quyền giảng viên/sinh viên) và giao diện **ReactJS + Tailwind CSS + Monaco Editor**.
+Hệ thống web chấm bài lập trình C++ tự động phục vụ giảng dạy và luyện tập thuật toán, tích hợp sandbox **Judge0 CE**, cơ sở dữ liệu **PostgreSQL**, backend **Node.js + Express** (xác thực JWT & phân quyền giảng viên/sinh viên) và giao diện **ReactJS + Pure CSS Material Design 3 (`#0B57D0`) + Material Symbols Rounded + Monaco Editor**.
 
 ---
 
@@ -41,7 +41,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | **Judger & Database** | `/judge0` | Docker Compose, Judge0 CE `1.13.1`, Redis `7.2.4`, PostgreSQL `16.2` (nội bộ, cách ly), App PostgreSQL `16-alpine` | Judge0: `2358` · App DB: `5432` |
 | **Backend API** | `/backend` | Node.js (ESM), Express, `pg`, `bcryptjs`, `jsonwebtoken`, `multer`, `cors` | `3000` |
-| **Frontend Web UI** | `/frontend` | Vite, React, Tailwind CSS v4, `@monaco-editor/react`, `react-router-dom` | `5173` |
+| **Frontend Web UI** | `/frontend` | Vite, React, Pure CSS Material Design 3 (Design Tokens `#0B57D0`), Material Symbols Rounded, `@monaco-editor/react`, `react-router-dom` | `5173` |
 
 ---
 
@@ -58,8 +58,8 @@ D:\DATN\
 │   ├── src/                    # config, db, middleware, routes, services
 │   ├── scripts/                # test-grader.js (AC/WA/TLE/CE), verify-seed-problems.js (10/10 AC)
 │   └── .env.example
-├── frontend/                   # Giao diện sinh viên & phân hệ quản trị giảng viên
-│   ├── src/                    # api, context, components, pages, utils
+├── frontend/                   # Giao diện sinh viên & phân hệ quản trị giảng viên (MD3 Pure CSS)
+│   ├── src/                    # api, context, components, pages, styles (MD3 tokens), utils
 │   └── .env.example
 ├── demo-testcases/             # Bộ dữ liệu mẫu phục vụ demo upload .txt trên /admin
 │   └── palindrome/

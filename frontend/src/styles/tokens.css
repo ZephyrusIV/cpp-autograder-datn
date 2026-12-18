@@ -1,0 +1,103 @@
+:root {
+  /* MD3 Light Theme — Google Blue Seed (#0B57D0) */
+  --md-sys-color-primary: #0b57d0;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #d3e3fd;
+  --md-sys-color-on-primary-container: #041e49;
+
+  --md-sys-color-secondary: #00639b;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #c2e7ff;
+  --md-sys-color-on-secondary-container: #001d35;
+
+  /* Surface Hierarchy */
+  --md-sys-color-surface: #ffffff;
+  --md-sys-color-surface-dim: #f0f4f9;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f8fafd;
+  --md-sys-color-surface-container: #f0f4f9;
+  --md-sys-color-surface-container-high: #e9eef6;
+  --md-sys-color-surface-container-highest: #dde3ea;
+
+  /* Text & Outline */
+  --md-sys-color-on-surface: #1f1f1f;
+  --md-sys-color-on-surface-variant: #444746;
+  --md-sys-color-outline: #747775;
+  --md-sys-color-outline-variant: #c4c7c5;
+  --md-sys-color-scrim: rgba(15, 23, 42, 0.42);
+
+  /* Code Editor / Dark Terminal Surface */
+  --md-sys-color-code-surface: #1e1e1e;
+  --md-sys-color-code-header: #16181d;
+  --md-sys-color-code-border: #2d3139;
+  --md-sys-color-on-code-surface: #e8eaed;
+  --md-sys-color-on-code-muted: #9aa0a6;
+
+  /* Semantic Verdicts (MD3 Tonal) */
+  --md-sys-color-ac: #146c2e;
+  --md-sys-color-ac-container: #c4eed0;
+  --md-sys-color-on-ac-container: #072711;
+
+  --md-sys-color-wa: #b3261e;
+  --md-sys-color-wa-container: #f9dedc;
+  --md-sys-color-on-wa-container: #410e0b;
+
+  --md-sys-color-tle: #8a5000;
+  --md-sys-color-tle-container: #ffdf9e;
+  --md-sys-color-on-tle-container: #2c1700;
+
+  --md-sys-color-ce: #653693;
+  --md-sys-color-ce-container: #f0dbff;
+  --md-sys-color-on-ce-container: #240046;
+
+  --md-sys-color-re: #b3261e;
+  --md-sys-color-re-container: #ffdad6;
+  --md-sys-color-on-re-container: #410002;
+
+  --md-sys-color-ie: #444746;
+  --md-sys-color-ie-container: #dde3ea;
+  --md-sys-color-on-ie-container: #1f1f1f;
+
+  --md-sys-color-judging: #0b57d0;
+  --md-sys-color-judging-container: #d3e3fd;
+  --md-sys-color-on-judging-container: #041e49;
+
+  /* Shape Scale */
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* Typography Scale */
+  --md-sys-typescale-font-plain: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --md-sys-typescale-font-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+
+  --md-sys-typescale-headline-small-size: 24px;
+  --md-sys-typescale-headline-small-line: 32px;
+  --md-sys-typescale-title-large-size: 20px;
+  --md-sys-typescale-title-large-line: 28px;
+  --md-sys-typescale-title-medium-size: 16px;
+  --md-sys-typescale-title-medium-line: 24px;
+  --md-sys-typescale-title-small-size: 14px;
+  --md-sys-typescale-title-small-line: 20px;
+  --md-sys-typescale-body-large-size: 15px;
+  --md-sys-typescale-body-large-line: 24px;
+  --md-sys-typescale-body-medium-size: 14px;
+  --md-sys-typescale-body-medium-line: 20px;
+  --md-sys-typescale-body-small-size: 12px;
+  --md-sys-typescale-body-small-line: 18px;
+  --md-sys-typescale-label-large-size: 14px;
+  --md-sys-typescale-label-medium-size: 12px;
+  --md-sys-typescale-label-small-size: 11px;
+
+  /* Elevation (Subtle MD3) */
+  --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px 1px rgba(0, 0, 0, 0.04);
+  --md-sys-elevation-2: 0 2px 6px 2px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --md-sys-elevation-3: 0 8px 24px 4px rgba(0, 0, 0, 0.14), 0 3px 8px rgba(0, 0, 0, 0.08);
+
+  /* State Layer & Motion */
+  --md-sys-state-hover-opacity: 0.08;
+  --md-sys-state-pressed-opacity: 0.12;
+  --md-sys-motion-standard: 180ms cubic-bezier(0.2, 0, 0, 1);
+}

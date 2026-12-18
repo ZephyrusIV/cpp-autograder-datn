@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Code2, RefreshCw, X } from 'lucide-react';
 import { adminFetchSubmissions } from '../../api/client.js';
 import { VerdictBadge } from '../StatusBadge.jsx';
+import { MdIcon } from '../MdIcon.jsx';
+import { MdDialog } from '../MdDialog.jsx';
 import { formatDateTime, formatExecutionTime, formatMemoryUsage } from '../../utils/format.js';
 
 const STATUS_OPTIONS = ['', 'AC', 'WA', 'TLE', 'CE', 'RE', 'IE'];
@@ -36,11 +37,11 @@ export function AdminSubmissionsTab({ problems }) {
   }, [loadSubmissions]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end sm:justify-between">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="admin-sub-problem-filter" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+    <div className="admin-section">
+      <div className="md-card admin-filter-card">
+        <div className="admin-filter-fields">
+          <div className="md-field">
+            <label htmlFor="admin-sub-problem-filter" className="md-field-label">
               Lọc theo bài tập
             </label>
             <select
@@ -48,7 +49,7 @@ export function AdminSubmissionsTab({ problems }) {
               name="problem_filter"
               value={problemFilter}
               onChange={(event) => setProblemFilter(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+              className="md-select"
             >
               <option value="">Tất cả bài tập</option>
               {problems.map((problem) => (
@@ -59,8 +60,8 @@ export function AdminSubmissionsTab({ problems }) {
             </select>
           </div>
 
-          <div>
-            <label htmlFor="admin-sub-status-filter" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="md-field">
+            <label htmlFor="admin-sub-status-filter" className="md-field-label">
               Lọc theo trạng thái
             </label>
             <select
@@ -68,7 +69,7 @@ export function AdminSubmissionsTab({ problems }) {
               name="status_filter"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+              className="md-select"
             >
               {STATUS_OPTIONS.map((status) => (
                 <option key={status || 'ALL'} value={status}>
@@ -82,84 +83,100 @@ export function AdminSubmissionsTab({ problems }) {
         <button
           type="button"
           onClick={loadSubmissions}
-          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="md-btn md-btn-outlined-neutral"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Làm mới
+          <MdIcon name="refresh" size={18} className={loading ? 'md-spin' : ''} />
+          <span>Làm mới</span>
         </button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
-          {error}
+        <div className="md-alert md-alert-error">
+          <MdIcon name="error" size={18} filled />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+      <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div className="md-table-wrap">
+          <table className="md-table md-table-compact">
+            <thead>
               <tr>
-                <th className="px-4 py-3 font-semibold">#ID</th>
-                <th className="px-4 py-3 font-semibold">Sinh viên</th>
-                <th className="px-4 py-3 font-semibold">Bài tập</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th className="px-4 py-3 font-semibold">Test đạt</th>
-                <th className="px-4 py-3 font-semibold">Thời gian</th>
-                <th className="px-4 py-3 font-semibold">Bộ nhớ</th>
-                <th className="px-4 py-3 font-semibold">Thời điểm nộp</th>
-                <th className="px-4 py-3 text-right font-semibold">Mã nguồn</th>
+                <th>#ID</th>
+                <th>Sinh viên</th>
+                <th>Bài tập</th>
+                <th>Trạng thái</th>
+                <th>Test đạt</th>
+                <th>Thời gian</th>
+                <th>Bộ nhớ</th>
+                <th>Thời điểm nộp</th>
+                <th className="md-align-right">Mã nguồn</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {loading ? (
                 [1, 2, 3].map((row) => (
                   <tr key={row}>
-                    <td colSpan={9} className="px-4 py-4">
-                      <div className="h-5 animate-pulse rounded bg-slate-100" />
+                    <td colSpan={9}>
+                      <div className="md-skeleton" style={{ height: 22 }} />
                     </td>
                   </tr>
                 ))
               ) : submissions.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td
+                    colSpan={9}
+                    style={{
+                      textAlign: 'center',
+                      padding: '40px 20px',
+                      color: 'var(--md-sys-color-on-surface-variant)',
+                    }}
+                  >
                     Không có lượt nộp bài nào phù hợp với bộ lọc.
                   </td>
                 </tr>
               ) : (
                 submissions.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3 font-mono font-semibold text-slate-500">#{sub.id}</td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-900">{sub.student_name}</div>
+                  <tr key={sub.id}>
+                    <td
+                      className="md-mono"
+                      style={{ fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      #{sub.id}
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{sub.student_name}</div>
                       {sub.username && (
-                        <div className="font-mono text-[11px] text-slate-500">@{sub.username}</div>
+                        <div
+                          className="md-mono"
+                          style={{ fontSize: 11, color: 'var(--md-sys-color-on-surface-variant)' }}
+                        >
+                          @{sub.username}
+                        </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-800">
+                    <td style={{ fontWeight: 500 }}>
                       #{sub.problem_id} {sub.problem_title}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       <VerdictBadge status={sub.status} />
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
+                    <td className="md-mono">
                       {sub.passed_test_cases}/{sub.total_test_cases}
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
-                      {formatExecutionTime(sub.execution_time)}
+                    <td className="md-mono">{formatExecutionTime(sub.execution_time)}</td>
+                    <td className="md-mono">{formatMemoryUsage(sub.memory_used)}</td>
+                    <td style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      {formatDateTime(sub.created_at)}
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
-                      {formatMemoryUsage(sub.memory_used)}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{formatDateTime(sub.created_at)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="md-align-right">
                       <button
                         type="button"
                         onClick={() => setInspectSubmission(sub)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                        className="md-btn md-btn-tonal md-btn-sm"
                       >
-                        <Code2 className="h-3.5 w-3.5" />
-                        Xem code
+                        <MdIcon name="code" size={16} />
+                        <span>Xem code</span>
                       </button>
                     </td>
                   </tr>
@@ -170,52 +187,55 @@ export function AdminSubmissionsTab({ problems }) {
         </div>
       </div>
 
-      {inspectSubmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-bold text-slate-500">
-                  #{inspectSubmission.id}
-                </span>
-                <VerdictBadge status={inspectSubmission.status} />
-                <span className="text-sm font-bold text-slate-900">
-                  {inspectSubmission.student_name} — {inspectSubmission.problem_title}
-                </span>
+      <MdDialog
+        open={Boolean(inspectSubmission)}
+        size="lg"
+        title={
+          inspectSubmission
+            ? `${inspectSubmission.student_name} — ${inspectSubmission.problem_title}`
+            : ''
+        }
+        subtitle={
+          inspectSubmission
+            ? `Bài nộp #${inspectSubmission.id} · ${inspectSubmission.passed_test_cases}/${inspectSubmission.total_test_cases} test · ${formatExecutionTime(inspectSubmission.execution_time)} · ${formatMemoryUsage(inspectSubmission.memory_used)}`
+            : undefined
+        }
+        icon={<MdIcon name="code" size={22} />}
+        headerExtra={
+          inspectSubmission ? <VerdictBadge status={inspectSubmission.status} /> : null
+        }
+        onClose={() => setInspectSubmission(null)}
+        actions={
+          <button
+            type="button"
+            onClick={() => setInspectSubmission(null)}
+            className="md-btn md-btn-filled"
+          >
+            Đóng
+          </button>
+        }
+      >
+        {inspectSubmission && (
+          <div className="result-stack">
+            <div>
+              <div className="solve-section-title" style={{ marginBottom: 8 }}>
+                Mã nguồn C++
               </div>
-              <button
-                type="button"
-                onClick={() => setInspectSubmission(null)}
-                className="cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-200"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <pre className="code-block-dark">{inspectSubmission.source_code}</pre>
             </div>
 
-            <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
-              <div>
-                <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Mã nguồn C++
-                </h4>
-                <pre className="overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs leading-relaxed text-slate-100">
-                  {inspectSubmission.source_code}
-                </pre>
-              </div>
-
-              {inspectSubmission.compile_output && (
-                <div>
-                  <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-purple-700">
-                    Lỗi biên dịch (GCC)
-                  </h4>
-                  <pre className="overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-rose-200">
-                    {inspectSubmission.compile_output}
-                  </pre>
+            {inspectSubmission.compile_output && (
+              <div className="compile-card">
+                <div className="compile-card-header">
+                  <MdIcon name="warning" size={18} filled />
+                  <span>Lỗi biên dịch (GCC)</span>
                 </div>
-              )}
-            </div>
+                <pre className="compile-card-pre">{inspectSubmission.compile_output}</pre>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </MdDialog>
     </div>
   );
 }

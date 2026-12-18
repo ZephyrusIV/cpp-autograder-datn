@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Loader2, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { MdIcon } from '../components/MdIcon.jsx';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -41,28 +41,28 @@ export function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-md items-center px-4 py-12">
-      <div className="w-full rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-            <LogIn className="h-5 w-5" />
+    <main className="auth-page">
+      <div className="md-card-xl auth-card">
+        <div className="auth-header">
+          <div className="auth-icon-circle">
+            <MdIcon name="login" size={26} />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Đăng nhập</h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <h1 className="auth-title">Đăng nhập</h1>
+          <p className="auth-subtitle">
             Đăng nhập tài khoản sinh viên hoặc giảng viên quản trị
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <div className="md-alert md-alert-error" style={{ marginBottom: 16 }}>
+            <MdIcon name="error" size={18} filled />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="login-username" className="mb-1.5 block text-xs font-semibold text-slate-700">
+        <form onSubmit={handleSubmit} className="auth-form">
+          <div className="md-field">
+            <label htmlFor="login-username" className="md-field-label">
               Tên đăng nhập
             </label>
             <input
@@ -73,12 +73,12 @@ export function LoginPage() {
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               placeholder="admin hoặc student"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+              className="md-input"
             />
           </div>
 
-          <div>
-            <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-slate-700">
+          <div className="md-field">
+            <label htmlFor="login-password" className="md-field-label">
               Mật khẩu
             </label>
             <input
@@ -89,29 +89,30 @@ export function LoginPage() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Nhập mật khẩu"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+              className="md-input"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="md-btn md-btn-filled md-btn-block"
+            style={{ marginTop: 4 }}
           >
             {submitting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Đang đăng nhập...
+                <MdIcon name="progress_activity" size={18} className="md-spin" />
+                <span>Đang đăng nhập...</span>
               </>
             ) : (
-              'Đăng nhập'
+              <span>Đăng nhập</span>
             )}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-600">
+        <p className="auth-footer">
           Chưa có tài khoản sinh viên?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-700">
+          <Link to="/register" className="auth-link">
             Đăng ký ngay
           </Link>
         </p>

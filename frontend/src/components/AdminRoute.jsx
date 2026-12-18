@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { Loader2, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { MdIcon } from './MdIcon.jsx';
 
 export function AdminRoute({ children }) {
   const { loading, isAuthenticated, isAdmin } = useAuth();
@@ -8,10 +8,12 @@ export function AdminRoute({ children }) {
 
   if (loading) {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
-          Đang kiểm tra phiên đăng nhập...
+      <main className="auth-page">
+        <div className="md-card-xl auth-card" style={{ textAlign: 'center' }}>
+          <div className="md-meta-inline" style={{ justifyContent: 'center' }}>
+            <MdIcon name="progress_activity" size={22} className="md-spin" />
+            <span>Đang kiểm tra phiên đăng nhập...</span>
+          </div>
         </div>
       </main>
     );
@@ -23,21 +25,21 @@ export function AdminRoute({ children }) {
 
   if (!isAdmin) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-16">
-        <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-xs">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-            <ShieldAlert className="h-6 w-6" />
+      <main className="auth-page">
+        <div className="md-card-xl auth-card" style={{ textAlign: 'center' }}>
+          <div className="auth-icon-circle auth-icon-circle-danger">
+            <MdIcon name="gpp_maybe" size={28} filled />
           </div>
-          <h1 className="text-lg font-bold text-slate-900">403 — Không có quyền truy cập</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <h1 className="auth-title">403 — Không có quyền truy cập</h1>
+          <p className="auth-subtitle" style={{ marginTop: 10 }}>
             Khu vực Quản trị chỉ dành cho tài khoản giảng viên (<strong>admin</strong>).
           </p>
-          <Link
-            to="/"
-            className="mt-5 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-          >
-            Quay lại Danh sách bài tập
-          </Link>
+          <div style={{ marginTop: 24 }}>
+            <Link to="/" className="md-btn md-btn-filled">
+              <MdIcon name="arrow_back" size={18} />
+              <span>Quay lại Danh sách bài tập</span>
+            </Link>
+          </div>
         </div>
       </main>
     );
