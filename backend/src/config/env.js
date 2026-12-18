@@ -11,6 +11,10 @@ const corsOrigins = rawCorsOrigin
 export const env = {
   port: Number(process.env.PORT || 3000),
   corsOrigins,
+  jwt: {
+    secret: process.env.JWT_SECRET || 'cpp_autograder_dev_jwt_secret_2026',
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  },
   db: {
     host: process.env.DB_HOST || 'localhost',
     port: Number(process.env.DB_PORT || 5432),

@@ -27,6 +27,7 @@ function formatSubmissionRow(row) {
   return {
     id: row.id,
     problem_id: row.problem_id,
+    user_id: row.user_id ?? null,
     source_code: row.source_code,
     language_id: row.language_id,
     status: row.status,
@@ -41,7 +42,7 @@ function formatSubmissionRow(row) {
   };
 }
 
-export async function createAndGradeSubmission({ problemId, sourceCode, languageId }) {
+export async function createAndGradeSubmission({ problemId, sourceCode, languageId, userId = null }) {
   const parsedProblemId = Number(problemId);
   if (!Number.isInteger(parsedProblemId) || parsedProblemId <= 0) {
     throw createHttpError(400, 'problem_id must be a positive integer');
@@ -77,10 +78,10 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
   const testCases = testCasesResult.rows;
 
   const insertResult = await pool.query(
-    `INSERT INTO submissions (problem_id, source_code, language_id, status)
-     VALUES ($1, $2, $3, 'JUDGING')
+    `INSERT INTO submissions (problem_id, user_id, source_code, language_id, status)
+     VALUES ($1, $2, $3, $4, 'JUDGING')
      RETURNING id`,
-    [parsedProblemId, sourceCode, resolvedLanguageId]
+    [parsedProblemId, userId, sourceCode, resolvedLanguageId]
   );
   const submissionId = insertResult.rows[0].id;
 

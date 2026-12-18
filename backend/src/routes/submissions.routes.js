@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { optionalAuth } from '../middleware/auth.middleware.js';
 import {
   createAndGradeSubmission,
   getSubmissionById,
@@ -19,13 +20,14 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', optionalAuth, async (req, res, next) => {
   try {
     const { problem_id, source_code, language_id } = req.body ?? {};
     const submission = await createAndGradeSubmission({
       problemId: problem_id,
       sourceCode: source_code,
       languageId: language_id,
+      userId: req.user?.id ?? null,
     });
     res.status(201).json(submission);
   } catch (error) {
