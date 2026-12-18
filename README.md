@@ -1,6 +1,25 @@
 # C++ AutoGrader — Hệ thống chấm bài lập trình C++ tự động
 
+![React](https://img.shields.io/badge/React-19-0B57D0?style=for-the-badge&logo=react&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express-0B57D0?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-0B57D0?style=for-the-badge&logo=postgresql&logoColor=white)
+![Judge0 CE](https://img.shields.io/badge/Judge0%20CE-1.13.1-0B57D0?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-0B57D0?style=for-the-badge&logo=docker&logoColor=white)
+![Material Design 3](https://img.shields.io/badge/Material%20Design%203-Pure%20CSS-0B57D0?style=for-the-badge&logo=materialdesign&logoColor=white)
+
 Hệ thống web chấm bài lập trình C++ tự động phục vụ giảng dạy và luyện tập thuật toán, tích hợp sandbox **Judge0 CE**, cơ sở dữ liệu **PostgreSQL**, backend **Node.js + Express** (xác thực JWT & phân quyền giảng viên/sinh viên) và giao diện **ReactJS + Pure CSS Material Design 3 (`#0B57D0`) + Material Symbols Rounded + Monaco Editor**.
+
+[Giao diện](#giao-diện-hệ-thống) · [Kiến trúc](#1-kiến-trúc-3-phân-hệ) · [Cài đặt](#4-hướng-dẫn-cài-đặt--khởi-chạy) · [Kiểm thử & Benchmark](#6-kiểm-thử-tự-động) · [Hướng dẫn Demo](#7-hướng-dẫn-demo-upload-test-case-txt-trên-admin) · [API](#8-tóm-tắt-api-chính)
+
+---
+
+## Giao diện hệ thống
+
+| Trải nghiệm Sinh viên & IDE | Quản trị Giảng viên (`/admin`) |
+| :---: | :---: |
+| ![IDE Split-Pane Light Mode](docs/screenshots/01-ide-split-light.png)<br />**IDE Split-Pane (Light Mode)** — Monaco Editor C++, khung Chạy thử tùy chỉnh & Console thu gọn được | ![Thống kê Pure SVG /admin](docs/screenshots/04-admin-stats-light.png)<br />**Thống kê Pure SVG (`/admin`)** — Biểu đồ Donut phân bố kết quả & thanh tiến độ tỷ lệ AC thuần CSS |
+| ![Sample Test Diff khi WA](docs/screenshots/02-sample-diff-wa.png)<br />**Sample Test Diff khi WA** — So sánh 2 cột dòng lệch trên test mẫu, ẩn tuyệt đối dữ liệu test ẩn | ![Bulk Upload .txt](docs/screenshots/05-admin-bulk-upload.png)<br />**Bulk Upload `.txt`** — Tự động ghép cặp `*_in.txt`/`*_out.txt`, cảnh báo file lẻ & chọn `is_sample` từng cặp |
+| ![Danh sách bài tập Dark Mode](docs/screenshots/03-problem-list-dark.png)<br />**Danh sách bài & MD3 Dark Mode** — Đánh dấu *Đã giải*, chip tiến độ & lọc độ khó | ![Theo dõi bài nộp & Phân trang Dark Mode](docs/screenshots/06-admin-pagination-dark.png)<br />**Theo dõi bài nộp & Phân trang (Dark Mode)** — Lọc bài/trạng thái, xem mã nguồn & Xuất CSV Excel |
 
 ---
 
@@ -63,6 +82,8 @@ cpp-autograder-datn/
 │   └── .env.example
 ├── demo-testcases/             # Bộ dữ liệu mẫu phục vụ demo upload .txt trên /admin
 │   └── palindrome/
+├── docs/
+│   └── screenshots/            # Ảnh chụp giao diện minh họa cho README.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -191,6 +212,21 @@ npm.cmd --prefix backend run test:benchmark
 # 4. Kiểm tra đóng gói production cho Frontend
 npm.cmd --prefix frontend run build
 ```
+
+### Kết quả Benchmark đối chứng A/B
+
+Đo tải thực tế qua `npm.cmd --prefix backend run test:benchmark` (`--concurrency=10` bài nộp AC đồng thời + `1` lượt Fail-fast CE, bài `#1 A + B Problem` gồm 5 test cases, `GRADER_CONCURRENCY=4`):
+
+| Chỉ số | `JUDGE0_USE_BATCH=false` | `JUDGE0_USE_BATCH=true` | Chênh lệch |
+| --- | --- | --- | --- |
+| Thành công / Lỗi / HTTP 429 | `10 / 0 / 0` | `10 / 0 / 0` | Ổn định (`0` lỗi) |
+| Tổng thời gian (`Total Wall Time`) | `18603.1 ms` | `16271.6 ms` | **-12.5%** |
+| Throughput | `0.54 req/s` | `0.61 req/s` | **+13.0%** |
+| Độ trễ Min / Avg | `6822.0 / 12630.3 ms` | `4090.6 / 10552.2 ms` | **-40.0% / -16.5%** |
+| Độ trễ P50 / P95 / Max | `13318.1 / 18599.6 / 18599.6 ms` | `12271.8 / 16268.5 / 16268.5 ms` | **-7.9% / -12.5%** |
+| Fail-fast CE (`0/5`) | `1283.8 ms` | `1292.1 ms` | ~1.29s |
+
+*(Script tự động xóa sạch toàn bộ bản ghi submission tạm do phiên benchmark tạo ra sau khi đo xong.)*
 
 ---
 
