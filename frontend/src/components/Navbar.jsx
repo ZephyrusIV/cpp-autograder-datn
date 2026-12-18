@@ -1,11 +1,40 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MdIcon } from './MdIcon.jsx';
+
+const THEME_STORAGE_KEY = 'cpp_autograder_theme';
+
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
 
 export function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [theme, setTheme] = useState(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }
 
   function handleLogout() {
     logout();
@@ -54,6 +83,16 @@ export function Navbar() {
         </div>
 
         <div className="md-app-bar-actions">
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="md-icon-btn"
+            aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+            title={theme === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối'}
+          >
+            <MdIcon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} size={20} />
+          </button>
+
           {isAuthenticated ? (
             <>
               <div className="md-user-pill">

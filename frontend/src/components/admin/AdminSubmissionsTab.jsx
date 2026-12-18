@@ -4,6 +4,7 @@ import { VerdictBadge } from '../StatusBadge.jsx';
 import { MdIcon } from '../MdIcon.jsx';
 import { MdDialog } from '../MdDialog.jsx';
 import { formatDateTime, formatExecutionTime, formatMemoryUsage } from '../../utils/format.js';
+import { exportSubmissionsToCsv } from '../../utils/csv.js';
 
 const STATUS_OPTIONS = ['', 'AC', 'WA', 'TLE', 'CE', 'RE', 'IE'];
 
@@ -80,14 +81,25 @@ export function AdminSubmissionsTab({ problems }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={loadSubmissions}
-          className="md-btn md-btn-outlined-neutral"
-        >
-          <MdIcon name="refresh" size={18} className={loading ? 'md-spin' : ''} />
-          <span>Làm mới</span>
-        </button>
+        <div className="admin-row-actions">
+          <button
+            type="button"
+            disabled={loading || submissions.length === 0}
+            onClick={() => exportSubmissionsToCsv(submissions)}
+            className="md-btn md-btn-tonal"
+          >
+            <MdIcon name="download" size={18} />
+            <span>Xuất CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadSubmissions}
+            className="md-btn md-btn-outlined-neutral"
+          >
+            <MdIcon name="refresh" size={18} className={loading ? 'md-spin' : ''} />
+            <span>Làm mới</span>
+          </button>
+        </div>
       </div>
 
       {error && (

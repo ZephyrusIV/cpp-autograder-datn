@@ -103,6 +103,16 @@ export async function submitSolution({ problemId, sourceCode }) {
   });
 }
 
+export async function runCustomCode({ sourceCode, stdin = '' }) {
+  return request('/api/run', {
+    method: 'POST',
+    body: JSON.stringify({
+      source_code: sourceCode,
+      stdin,
+    }),
+  });
+}
+
 export async function adminFetchProblems() {
   const data = await request('/api/admin/problems');
   return data.problems || [];

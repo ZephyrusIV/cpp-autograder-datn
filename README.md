@@ -40,8 +40,8 @@ flowchart LR
 | Phân hệ | Thư mục | Công nghệ chính | Cổng mặc định |
 | --- | --- | --- | --- |
 | **Judger & Database** | `/judge0` | Docker Compose, Judge0 CE `1.13.1`, Redis `7.2.4`, PostgreSQL `16.2` (nội bộ, cách ly), App PostgreSQL `16-alpine` | Judge0: `2358` · App DB: `5432` |
-| **Backend API** | `/backend` | Node.js (ESM), Express, `pg`, `bcryptjs`, `jsonwebtoken`, `multer`, `cors` | `3000` |
-| **Frontend Web UI** | `/frontend` | Vite, React, Pure CSS Material Design 3 (Design Tokens `#0B57D0`), Material Symbols Rounded, `@monaco-editor/react`, `react-router-dom` | `5173` |
+| **Backend API** | `/backend` | Node.js (ESM), Express, `pg`, `bcryptjs`, `jsonwebtoken`, `multer`, `cors`, `express-rate-limit` | `3000` |
+| **Frontend Web UI** | `/frontend` | Vite, React, Pure CSS Material Design 3 (Light & Dark Mode `#0B57D0`), Material Symbols Rounded, `@monaco-editor/react`, `react-router-dom` | `5173` |
 
 ---
 
@@ -106,7 +106,7 @@ Copy-Item frontend\.env.example frontend\.env
 Mở và cập nhật các mật khẩu / khóa bí mật khớp nhau trước khi chạy:
 - `judge0\.env` (`APP_DB_PASSWORD`) khớp với `backend\.env` (`DB_PASSWORD`).
 - `judge0\judge0.conf`: đặt `REDIS_PASSWORD` và `POSTGRES_PASSWORD` (không để trống).
-- `backend\.env`: đặt `JWT_SECRET` (khóa ký JWT), kiểm tra `CORS_ORIGIN=http://localhost:5173`.
+- `backend\.env`: đặt `JWT_SECRET` (khóa ký JWT), kiểm tra `CORS_ORIGIN=http://localhost:5173` và các ngưỡng `RATE_LIMIT_*` (mặc định `15 req / 15 phút` cho Auth và `30 req / phút` cho chấm/chạy thử).
 - `frontend\.env`: kiểm tra `VITE_API_BASE_URL=http://localhost:3000`.
 
 ### Bước 2: Khởi chạy Docker Compose (Judge0 + App PostgreSQL)
@@ -215,11 +215,20 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | **Auth** | `POST /api/auth/register` | Public | Đăng ký tài khoản `student` |
 | **Auth** | `POST /api/auth/login` | Public | Đăng nhập, trả về JWT token & thông tin user |
 | **Auth** | `GET /api/auth/me` | Bearer JWT | Lấy thông tin người dùng hiện tại |
-| **Problems** | `GET /api/problems` | Public | Danh sách bài tập |
+| **Problems** | `GET /api/problems` | Public / Optional JWT | Danh sách bài tập kèm `user_status` (`AC` / `ATTEMPTED` / `null`) cho tài khoản đang đăng nhập |
 | **Problems** | `GET /api/problems/:id` | Public | Chi tiết đề bài kèm **chỉ các test mẫu (`is_sample = true`)** |
-| **Submissions** | `POST /api/submissions` | Public / Optional JWT | Gửi bài C++ chấm bất đồng bộ qua Judge0, lưu DB (`user_id` nếu đã đăng nhập) |
-| **Submissions** | `GET /api/submissions?problem_id=...` | Public | Lịch sử các lần nộp gần nhất của bài tập |
-| **Submissions** | `GET /api/submissions/:id` | Public | Chi tiết một lần nộp bài |
+| **Run Code** | `POST /api/run` | Public (Rate-limited) | Chạy thử mã nguồn C++ với `stdin` tùy chỉnh trên Judge0 (trả `stdout`/`stderr`/`compile_output`, **không** lưu DB) |
+| **Submissions** | `POST /api/submissions` | Public / Optional JWT (Rate-limited) | Gửi bài C++ chấm bất đồng bộ qua Judge0 (tối ưu **Fail-fast CE**), lưu DB (`user_id` nếu đã đăng nhập) |
+| **Submissions** | `GET /api/submissions?problem_id=...` | Optional JWT | Lịch sử các lần nộp gần nhất của chính tài khoản đang đăng nhập (`[]` nếu chưa đăng nhập) |
+| **Submissions** | `GET /api/submissions/:id` | Optional JWT | Chi tiết một lần nộp bài (chặn `403` nếu không phải chủ sở hữu hoặc `admin`) |
 | **Admin** | `GET/POST /api/admin/problems`, `PUT/DELETE /api/admin/problems/:id` | JWT + `admin` | Quản lý bài tập (xóa an toàn trong transaction) |
 | **Admin** | `GET/POST /api/admin/problems/:id/test-cases`, `DELETE /api/admin/test-cases/:id` | JWT + `admin` | Xem cả test mẫu & ẩn, thêm JSON hoặc upload cặp file `.txt` |
-| **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi toàn bộ lượt nộp của sinh viên (lọc theo `problem_id`, `status`) |
+| **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi toàn bộ lượt nộp của sinh viên (lọc theo `problem_id`, `status`, hỗ trợ **Xuất CSV UTF-8 BOM** cho Excel) |
+
+### Tính năng nổi bật (Ưu tiên 5)
+- **Chạy thử (`POST /api/run`)**: Cho phép sinh viên tự nhập `stdin` và kiểm tra `stdout`/`stderr`/lỗi biên dịch GCC ngay dưới Monaco Editor mà không ảnh hưởng lịch sử nộp bài.
+- **Fail-fast Compilation Error**: Khi nộp bài, hệ thống chấm test đầu tiên trước; nếu gặp `CE` thì dừng ngay không gửi các test còn lại sang Judge0, giúp trả lỗi biên dịch nhanh hơn nhiều lần.
+- **Đánh dấu "Đã giải" & Chip tiến độ**: Hiển thị biểu tượng `check_circle` / `pending` và chip `"Đã giải X / Y bài"` theo từng tài khoản.
+- **Bảo vệ Rate Limiting (`express-rate-limit`)**: Chống spam đăng nhập/đăng ký (`15 req / 15 phút`) và nộp/chạy bài (`30 req / phút`), trả HTTP `429` kèm thông báo tiếng Việt.
+- **Xuất bảng điểm CSV**: Xuất đúng danh sách đang lọc ở `/admin` với UTF-8 BOM (`\uFEFF`) và tách riêng 2 cột `Test đạt`, `Tổng test` tương thích chuẩn Microsoft Excel.
+- **MD3 Dark Mode**: Nút chuyển giao diện Sáng/Tối (`dark_mode` / `light_mode`) trên Top App Bar, lưu `localStorage` (`cpp_autograder_theme`) và nạp sớm trong `<head>` không nháy trắng.

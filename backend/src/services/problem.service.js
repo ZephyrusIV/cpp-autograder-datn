@@ -6,22 +6,61 @@ function createHttpError(statusCode, message) {
   return error;
 }
 
-export async function listProblems() {
-  const result = await pool.query(
-    `SELECT
-       p.id,
-       p.title,
-       p.difficulty,
-       p.time_limit,
-       p.memory_limit,
-       p.created_at,
-       COUNT(tc.id) FILTER (WHERE tc.is_sample = TRUE)::int AS sample_test_cases_count,
-       COUNT(tc.id)::int AS total_test_cases
-     FROM problems p
-     LEFT JOIN test_cases tc ON tc.problem_id = p.id
-     GROUP BY p.id
-     ORDER BY p.id ASC`
-  );
+export async function listProblems({ userId = null } = {}) {
+  const query = userId
+    ? `SELECT
+         p.id,
+         p.title,
+         p.difficulty,
+         p.time_limit,
+         p.memory_limit,
+         p.created_at,
+         COALESCE(tc.sample_count, 0)::int AS sample_test_cases_count,
+         COALESCE(tc.total_count, 0)::int AS total_test_cases,
+         us.user_status
+       FROM problems p
+       LEFT JOIN (
+         SELECT
+           problem_id,
+           COUNT(*) FILTER (WHERE is_sample = TRUE) AS sample_count,
+           COUNT(*) AS total_count
+         FROM test_cases
+         GROUP BY problem_id
+       ) tc ON tc.problem_id = p.id
+       LEFT JOIN (
+         SELECT
+           problem_id,
+           CASE
+             WHEN BOOL_OR(status = 'AC') THEN 'AC'
+             ELSE 'ATTEMPTED'
+           END AS user_status
+         FROM submissions
+         WHERE user_id = $1
+         GROUP BY problem_id
+       ) us ON us.problem_id = p.id
+       ORDER BY p.id ASC`
+    : `SELECT
+         p.id,
+         p.title,
+         p.difficulty,
+         p.time_limit,
+         p.memory_limit,
+         p.created_at,
+         COALESCE(tc.sample_count, 0)::int AS sample_test_cases_count,
+         COALESCE(tc.total_count, 0)::int AS total_test_cases,
+         NULL::text AS user_status
+       FROM problems p
+       LEFT JOIN (
+         SELECT
+           problem_id,
+           COUNT(*) FILTER (WHERE is_sample = TRUE) AS sample_count,
+           COUNT(*) AS total_count
+         FROM test_cases
+         GROUP BY problem_id
+       ) tc ON tc.problem_id = p.id
+       ORDER BY p.id ASC`;
+
+  const result = userId ? await pool.query(query, [userId]) : await pool.query(query);
 
   return result.rows.map((row) => ({
     id: row.id,
@@ -31,6 +70,7 @@ export async function listProblems() {
     memory_limit: Number(row.memory_limit),
     sample_test_cases_count: row.sample_test_cases_count,
     total_test_cases: row.total_test_cases,
+    user_status: row.user_status ?? null,
     created_at: row.created_at,
   }));
 }

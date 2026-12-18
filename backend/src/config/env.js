@@ -15,6 +15,12 @@ export const env = {
     secret: process.env.JWT_SECRET || 'cpp_autograder_dev_jwt_secret_2026',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
+  rateLimit: {
+    authWindowMs: Number(process.env.RATE_LIMIT_AUTH_WINDOW_MS || 15 * 60 * 1000),
+    authMax: Number(process.env.RATE_LIMIT_AUTH_MAX || 15),
+    submitWindowMs: Number(process.env.RATE_LIMIT_SUBMIT_WINDOW_MS || 60 * 1000),
+    submitMax: Number(process.env.RATE_LIMIT_SUBMIT_MAX || 30),
+  },
   db: {
     host: process.env.DB_HOST || 'localhost',
     port: Number(process.env.DB_PORT || 5432),

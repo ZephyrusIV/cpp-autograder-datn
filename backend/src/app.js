@@ -6,6 +6,7 @@ import { pool } from './db/pool.js';
 import authRouter from './routes/auth.routes.js';
 import adminRouter from './routes/admin.routes.js';
 import problemsRouter from './routes/problems.routes.js';
+import runRouter from './routes/run.routes.js';
 import submissionsRouter from './routes/submissions.routes.js';
 
 export function createApp() {
@@ -32,6 +33,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/problems', problemsRouter);
+  app.use('/api/run', runRouter);
   app.use('/api/submissions', submissionsRouter);
 
   app.use((err, _req, res, _next) => {

@@ -1,11 +1,12 @@
 import { Router } from 'express';
+import { optionalAuth } from '../middleware/auth.middleware.js';
 import { getProblemById, listProblems } from '../services/problem.service.js';
 
 const router = Router();
 
-router.get('/', async (_req, res, next) => {
+router.get('/', optionalAuth, async (req, res, next) => {
   try {
-    const problems = await listProblems();
+    const problems = await listProblems({ userId: req.user?.id ?? null });
     res.json({ problems });
   } catch (error) {
     next(error);

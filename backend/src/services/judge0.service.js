@@ -46,7 +46,7 @@ export function mapJudge0Status(statusId) {
 export async function submitToJudge0({
   sourceCode,
   languageId,
-  stdin,
+  stdin = '',
   expectedOutput,
   cpuTimeLimit,
   memoryLimit,
@@ -54,18 +54,23 @@ export async function submitToJudge0({
   const cpuLimit = Number(cpuTimeLimit);
   const wallTimeLimit = Math.max(cpuLimit * 2, cpuLimit + 1);
 
+  const payload = {
+    source_code: encodeBase64(sourceCode),
+    language_id: languageId,
+    stdin: encodeBase64(stdin),
+    cpu_time_limit: cpuLimit,
+    wall_time_limit: wallTimeLimit,
+    memory_limit: Number(memoryLimit),
+  };
+
+  if (expectedOutput !== undefined && expectedOutput !== null) {
+    payload.expected_output = encodeBase64(expectedOutput);
+  }
+
   const response = await fetch(`${env.judge0.url}/submissions?base64_encoded=true&wait=false`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      source_code: encodeBase64(sourceCode),
-      language_id: languageId,
-      stdin: encodeBase64(stdin),
-      expected_output: encodeBase64(expectedOutput),
-      cpu_time_limit: cpuLimit,
-      wall_time_limit: wallTimeLimit,
-      memory_limit: Number(memoryLimit),
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {

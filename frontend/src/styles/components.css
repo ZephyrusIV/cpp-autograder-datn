@@ -128,7 +128,7 @@ code,
 }
 
 .md-brand:hover {
-  background-color: rgba(11, 87, 208, var(--md-sys-state-hover-opacity));
+  background-color: var(--md-sys-color-brand-hover);
 }
 
 .md-brand-mark {
@@ -349,12 +349,12 @@ code,
 
 .md-btn-success {
   background-color: var(--md-sys-color-ac);
-  color: #ffffff;
+  color: var(--md-sys-color-on-success);
 }
 
 .md-btn-danger {
   background-color: var(--md-sys-color-wa);
-  color: #ffffff;
+  color: var(--md-sys-color-on-danger);
 }
 
 .md-btn-danger-tonal {

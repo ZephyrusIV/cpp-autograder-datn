@@ -86,25 +86,51 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
   const submissionId = insertResult.rows[0].id;
 
   try {
-    const rawResults = await Promise.all(
-      testCases.map(async (tc) => {
-        const result = await runTestCaseOnJudge0({
-          sourceCode,
-          languageId: resolvedLanguageId,
-          stdin: tc.input,
-          expectedOutput: tc.expected_output,
-          cpuTimeLimit: problem.time_limit,
-          memoryLimit: problem.memory_limit,
-        });
+    const evaluateSingleTestCase = async (tc) => {
+      const result = await runTestCaseOnJudge0({
+        sourceCode,
+        languageId: resolvedLanguageId,
+        stdin: tc.input,
+        expectedOutput: tc.expected_output,
+        cpuTimeLimit: problem.time_limit,
+        memoryLimit: problem.memory_limit,
+      });
 
-        return {
-          test_case_id: tc.id,
-          order_index: tc.order_index,
-          is_sample: Boolean(tc.is_sample),
-          ...result,
-        };
-      })
-    );
+      return {
+        test_case_id: tc.id,
+        order_index: tc.order_index,
+        is_sample: Boolean(tc.is_sample),
+        ...result,
+      };
+    };
+
+    const [firstTestCase, ...remainingTestCases] = testCases;
+    const firstResult = await evaluateSingleTestCase(firstTestCase);
+
+    let rawResults;
+    if (firstResult.status === 'CE') {
+      const skippedResults = remainingTestCases.map((tc) => ({
+        test_case_id: tc.id,
+        order_index: tc.order_index,
+        is_sample: Boolean(tc.is_sample),
+        token: null,
+        status: 'CE',
+        judge0_status_id: firstResult.judge0_status_id,
+        judge0_status_description: firstResult.judge0_status_description,
+        time: null,
+        memory: null,
+        stdout: null,
+        stderr: null,
+        compile_output: firstResult.compile_output,
+        message: firstResult.message,
+      }));
+      rawResults = [firstResult, ...skippedResults];
+    } else {
+      const remainingResults = await Promise.all(
+        remainingTestCases.map((tc) => evaluateSingleTestCase(tc))
+      );
+      rawResults = [firstResult, ...remainingResults];
+    }
 
     const overallStatus = aggregateVerdict(rawResults);
     const times = rawResults.map((r) => r.time).filter((t) => typeof t === 'number' && !Number.isNaN(t));

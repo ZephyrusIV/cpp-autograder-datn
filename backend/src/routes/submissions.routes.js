@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { optionalAuth } from '../middleware/auth.middleware.js';
+import { judgeRateLimiter } from '../middleware/rateLimit.middleware.js';
 import {
   createAndGradeSubmission,
   getSubmissionById,
@@ -21,7 +22,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
   }
 });
 
-router.post('/', optionalAuth, async (req, res, next) => {
+router.post('/', judgeRateLimiter, optionalAuth, async (req, res, next) => {
   try {
     const { problem_id, source_code, language_id } = req.body ?? {};
     const submission = await createAndGradeSubmission({

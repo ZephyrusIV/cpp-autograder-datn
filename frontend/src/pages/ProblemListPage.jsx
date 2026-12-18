@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchProblems } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { DifficultyBadge } from '../components/StatusBadge.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
 import { formatMemoryLimit } from '../utils/format.js';
@@ -8,6 +9,9 @@ import { formatMemoryLimit } from '../utils/format.js';
 const DIFFICULTY_FILTERS = ['Tất cả', 'Easy', 'Medium', 'Hard'];
 
 export function ProblemListPage() {
+  const { user, isAuthenticated } = useAuth();
+  const userId = user?.id ?? null;
+
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -40,7 +44,12 @@ export function ProblemListPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [userId]);
+
+  const solvedCount = useMemo(
+    () => problems.filter((problem) => problem.user_status === 'AC').length,
+    [problems]
+  );
 
   const filteredProblems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -78,7 +87,11 @@ export function ProblemListPage() {
 
       <div className="md-toolbar">
         <div className="md-search-bar">
-          <MdIcon name="search" size={20} style={{ color: 'var(--md-sys-color-on-surface-variant)' }} />
+          <MdIcon
+            name="search"
+            size={20}
+            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+          />
           <input
             id="problem-search"
             name="problem-search"
@@ -101,6 +114,20 @@ export function ProblemListPage() {
         </div>
 
         <div className="md-chip-group" role="group" aria-label="Lọc theo độ khó">
+          {isAuthenticated && (
+            <span className="md-progress-chip">
+              <MdIcon
+                name="check_circle"
+                size={16}
+                filled
+                style={{ color: 'var(--md-sys-color-ac)' }}
+              />
+              <span>
+                Đã giải {solvedCount} / {problems.length} bài
+              </span>
+            </span>
+          )}
+
           {DIFFICULTY_FILTERS.map((level) => {
             const selected = difficultyFilter === level;
             return (
@@ -134,7 +161,8 @@ export function ProblemListPage() {
           <table className="md-table">
             <thead>
               <tr>
-                <th style={{ width: 68 }}>#</th>
+                <th style={{ width: 64 }}>Trạng thái</th>
+                <th style={{ width: 64 }}>#</th>
                 <th>Tiêu đề</th>
                 <th>Độ khó</th>
                 <th>Giới hạn thời gian</th>
@@ -147,7 +175,7 @@ export function ProblemListPage() {
               {loading ? (
                 [1, 2, 3, 4].map((row) => (
                   <tr key={row}>
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       <div className="md-skeleton" style={{ height: 24 }} />
                     </td>
                   </tr>
@@ -155,7 +183,7 @@ export function ProblemListPage() {
               ) : filteredProblems.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     style={{
                       textAlign: 'center',
                       padding: '44px 20px',
@@ -168,6 +196,33 @@ export function ProblemListPage() {
               ) : (
                 filteredProblems.map((problem) => (
                   <tr key={problem.id}>
+                    <td style={{ textAlign: 'center' }}>
+                      {problem.user_status === 'AC' ? (
+                        <MdIcon
+                          name="check_circle"
+                          size={20}
+                          filled
+                          title="Đã giải (AC)"
+                          style={{ color: 'var(--md-sys-color-ac)' }}
+                        />
+                      ) : problem.user_status === 'ATTEMPTED' ? (
+                        <MdIcon
+                          name="pending"
+                          size={20}
+                          title="Đã thử (chưa đạt AC)"
+                          style={{ color: 'var(--md-sys-color-tle)' }}
+                        />
+                      ) : (
+                        <span
+                          style={{
+                            color: 'var(--md-sys-color-outline-variant)',
+                            fontSize: 13,
+                          }}
+                        >
+                          —
+                        </span>
+                      )}
+                    </td>
                     <td
                       className="md-mono"
                       style={{

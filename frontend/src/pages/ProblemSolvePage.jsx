@@ -4,6 +4,7 @@ import Editor from '@monaco-editor/react';
 import {
   fetchProblemById,
   fetchSubmissionsByProblem,
+  runCustomCode,
   submitSolution,
 } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -12,7 +13,8 @@ import { SampleTestTable } from '../components/SampleTestTable.jsx';
 import { SubmissionHistory } from '../components/SubmissionHistory.jsx';
 import { SubmissionResultPanel } from '../components/SubmissionResultPanel.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
-import { formatMemoryLimit } from '../utils/format.js';
+import { formatExecutionTime, formatMemoryLimit, formatMemoryUsage } from '../utils/format.js';
+import { getVerdictMeta } from '../utils/verdict.js';
 
 const DEFAULT_CPP_TEMPLATE = `#include <iostream>
 using namespace std;
@@ -52,6 +54,11 @@ export function ProblemSolvePage() {
     }
   });
 
+  const [customInput, setCustomInput] = useState('');
+  const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState(null);
+  const [runResult, setRunResult] = useState(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [activeSubmission, setActiveSubmission] = useState(null);
@@ -77,6 +84,11 @@ export function ProblemSolvePage() {
   useEffect(() => {
     let active = true;
 
+    setActiveTab('statement');
+    setCustomInput('');
+    setRunResult(null);
+    setRunError(null);
+
     async function loadProblem() {
       try {
         setLoadingProblem(true);
@@ -84,6 +96,7 @@ export function ProblemSolvePage() {
         const detail = await fetchProblemById(id);
         if (active) {
           setProblem(detail);
+          setCustomInput(detail.sample_test_cases?.[0]?.input ?? '');
         }
       } catch (err) {
         if (active) {
@@ -96,7 +109,6 @@ export function ProblemSolvePage() {
       }
     }
 
-    setActiveTab('statement');
     loadProblem();
 
     return () => {
@@ -131,8 +143,32 @@ export function ProblemSolvePage() {
     handleCodeChange(DEFAULT_CPP_TEMPLATE);
   }
 
+  function handleUseFirstSampleInput() {
+    setCustomInput(problem?.sample_test_cases?.[0]?.input ?? '');
+  }
+
+  async function handleRunCustom() {
+    if (!code.trim() || running || submitting) {
+      return;
+    }
+    try {
+      setRunning(true);
+      setRunError(null);
+      const result = await runCustomCode({
+        sourceCode: code,
+        stdin: customInput,
+      });
+      setRunResult(result);
+    } catch (err) {
+      setRunError(err.message || 'Không thể chạy thử mã nguồn');
+      setRunResult(null);
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function handleSubmit() {
-    if (!code.trim() || submitting) {
+    if (!code.trim() || submitting || running) {
       return;
     }
     try {
@@ -189,6 +225,7 @@ export function ProblemSolvePage() {
     0,
     (problem.total_test_cases || 0) - (problem.sample_test_cases?.length || 0)
   );
+  const runMeta = runResult ? getVerdictMeta(runResult.status) : null;
 
   return (
     <main className="md-container-wide">
@@ -312,7 +349,7 @@ export function ProblemSolvePage() {
                 <button
                   type="button"
                   onClick={handleResetCode}
-                  disabled={submitting}
+                  disabled={submitting || running}
                   className="md-btn md-btn-dark-outlined md-btn-sm"
                 >
                   <MdIcon name="restart_alt" size={16} />
@@ -320,8 +357,26 @@ export function ProblemSolvePage() {
                 </button>
                 <button
                   type="button"
+                  onClick={handleRunCustom}
+                  disabled={running || submitting || !code.trim()}
+                  className="md-btn md-btn-tonal md-btn-sm"
+                >
+                  {running ? (
+                    <>
+                      <MdIcon name="progress_activity" size={16} className="md-spin" />
+                      <span>Đang chạy...</span>
+                    </>
+                  ) : (
+                    <>
+                      <MdIcon name="play_arrow" size={16} filled />
+                      <span>Chạy thử</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={handleSubmit}
-                  disabled={submitting || !code.trim()}
+                  disabled={submitting || running || !code.trim()}
                   className="md-btn md-btn-filled md-btn-sm"
                 >
                   {submitting ? (
@@ -357,6 +412,94 @@ export function ProblemSolvePage() {
                   padding: { top: 14, bottom: 14 },
                 }}
               />
+            </div>
+          </div>
+
+          <div className="md-card custom-run-card">
+            <div className="custom-run-header">
+              <div className="custom-run-title">
+                <MdIcon name="terminal" size={18} style={{ color: 'var(--md-sys-color-primary)' }} />
+                <span>Chạy thử (Input tùy chỉnh)</span>
+              </div>
+              {problem.sample_test_cases?.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleUseFirstSampleInput}
+                  disabled={running}
+                  className="md-btn md-btn-text md-btn-sm"
+                >
+                  <MdIcon name="content_paste" size={15} />
+                  <span>Dùng ví dụ #1</span>
+                </button>
+              )}
+            </div>
+
+            <div className="custom-run-grid">
+              <div className="md-field">
+                <label htmlFor="custom-stdin" className="md-field-label">
+                  Input tùy chỉnh (stdin)
+                </label>
+                <textarea
+                  id="custom-stdin"
+                  name="custom_stdin"
+                  rows={4}
+                  value={customInput}
+                  onChange={(event) => setCustomInput(event.target.value)}
+                  placeholder="Nhập dữ liệu đầu vào để chạy thử..."
+                  className="md-textarea md-mono"
+                />
+              </div>
+
+              <div className="md-field">
+                <span className="md-field-label">Kết quả chạy thử (stdout / stderr)</span>
+                <div className="custom-run-output">
+                  {running ? (
+                    <div className="md-meta-inline">
+                      <MdIcon name="progress_activity" size={16} className="md-spin" />
+                      <span>Đang biên dịch và thực thi với Input tùy chỉnh...</span>
+                    </div>
+                  ) : runError ? (
+                    <div style={{ color: 'var(--md-sys-color-wa)' }}>{runError}</div>
+                  ) : runResult ? (
+                    <>
+                      <div className="custom-run-meta">
+                        <span className={`md-badge ${runMeta.className}`}>
+                          {runResult.status === 'AC' ? 'Chạy thành công' : runMeta.viLabel}
+                        </span>
+                        <span className="md-meta-inline" style={{ fontSize: 11.5 }}>
+                          <span>{formatExecutionTime(runResult.time)}</span>
+                          <span>·</span>
+                          <span>{formatMemoryUsage(runResult.memory)}</span>
+                        </span>
+                      </div>
+
+                      {runResult.compile_output ? (
+                        <pre style={{ color: 'var(--md-sys-color-ce)' }}>
+                          {runResult.compile_output}
+                        </pre>
+                      ) : (
+                        <>
+                          <pre>
+                            {runResult.stdout !== null && runResult.stdout !== ''
+                              ? runResult.stdout
+                              : '(Không có dữ liệu stdout)'}
+                          </pre>
+                          {runResult.stderr && (
+                            <pre className="custom-run-stderr">stderr: {runResult.stderr}</pre>
+                          )}
+                          {runResult.message && (
+                            <pre className="custom-run-stderr">{runResult.message}</pre>
+                          )}
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      Nhấn <strong>Chạy thử</strong> để kiểm tra đầu ra nhanh mà không lưu vào lịch sử nộp bài.
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
