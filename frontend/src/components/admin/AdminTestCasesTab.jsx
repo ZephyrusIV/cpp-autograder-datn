@@ -16,6 +16,16 @@ import {
   adminUploadTestCaseFiles,
 } from '../../api/client.js';
 
+const PREVIEW_MAX_LENGTH = 200;
+
+function formatTestPreview(text) {
+  const value = String(text ?? '');
+  if (value.length <= PREVIEW_MAX_LENGTH) {
+    return value;
+  }
+  return `${value.slice(0, PREVIEW_MAX_LENGTH)}... (tổng ${value.length.toLocaleString('vi-VN')} ký tự)`;
+}
+
 export function AdminTestCasesTab({
   problems,
   selectedProblemId,
@@ -381,13 +391,13 @@ export function AdminTestCasesTab({
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <pre className="max-h-24 max-w-md overflow-auto whitespace-pre-wrap rounded bg-slate-900/5 p-2 text-[11px] text-slate-800">
-                        {tc.input}
+                      <pre className="max-h-24 max-w-md overflow-auto whitespace-pre-wrap break-all rounded bg-slate-900/5 p-2 text-[11px] text-slate-800">
+                        {formatTestPreview(tc.input)}
                       </pre>
                     </td>
                     <td className="px-4 py-3">
-                      <pre className="max-h-24 max-w-md overflow-auto whitespace-pre-wrap rounded bg-slate-900/5 p-2 text-[11px] text-slate-800">
-                        {tc.expected_output}
+                      <pre className="max-h-24 max-w-md overflow-auto whitespace-pre-wrap break-all rounded bg-slate-900/5 p-2 text-[11px] text-slate-800">
+                        {formatTestPreview(tc.expected_output)}
                       </pre>
                     </td>
                     <td className="px-4 py-3 text-right">

@@ -1,0 +1,20 @@
+Tiêu đề gợi ý: Kiểm tra chuỗi đối xứng (Palindrome)
+Độ khó: Easy
+Giới hạn thời gian: 1.00 s
+Giới hạn bộ nhớ: 128000 KB
+
+--- MÔ TẢ ĐỀ BÀI ---
+Cho một chuỗi ký tự S chỉ gồm các chữ cái tiếng Anh viết thường và chữ số, không chứa khoảng trắng (1 ≤ |S| ≤ 10^5).
+
+Yêu cầu: Kiểm tra xem chuỗi S có phải là chuỗi đối xứng (Palindrome — đọc từ trái sang phải giống hệt đọc từ phải sang trái) hay không.
+
+Dữ liệu vào:
+- Một dòng duy nhất chứa chuỗi ký tự S.
+
+Kết quả:
+- In ra "YES" nếu S là chuỗi đối xứng, ngược lại in ra "NO".
+
+--- GỢI Ý UPLOAD BỘ TEST (.txt) TRÊN /admin ---
+- Test 1 (01_in.txt / 01_out.txt): đánh dấu is_sample = true (Test mẫu)
+- Test 2 (02_in.txt / 02_out.txt): đánh dấu is_sample = true (Test mẫu)
+- Test 3 (03_in.txt / 03_out.txt): bỏ chọn is_sample (Test ẩn)
