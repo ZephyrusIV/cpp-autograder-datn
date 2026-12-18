@@ -20,6 +20,7 @@ Hệ thống web chấm bài lập trình C++ tự động phục vụ giảng d
 | ![IDE Split-Pane Light Mode](docs/screenshots/01-ide-split-light.png)<br />**IDE Split-Pane (Light Mode)** — Monaco Editor C++, khung Chạy thử tùy chỉnh & Console thu gọn được | ![Thống kê Pure SVG /admin](docs/screenshots/04-admin-stats-light.png)<br />**Thống kê Pure SVG (`/admin`)** — Biểu đồ Donut phân bố kết quả & thanh tiến độ tỷ lệ AC thuần CSS |
 | ![Sample Test Diff khi WA](docs/screenshots/02-sample-diff-wa.png)<br />**Sample Test Diff khi WA** — So sánh 2 cột dòng lệch trên test mẫu, ẩn tuyệt đối dữ liệu test ẩn | ![Bulk Upload .txt](docs/screenshots/05-admin-bulk-upload.png)<br />**Bulk Upload `.txt`** — Tự động ghép cặp `*_in.txt`/`*_out.txt`, cảnh báo file lẻ & chọn `is_sample` từng cặp |
 | ![Danh sách bài tập Dark Mode](docs/screenshots/03-problem-list-dark.png)<br />**Danh sách bài & MD3 Dark Mode** — Đánh dấu *Đã giải*, chip tiến độ & lọc độ khó | ![Theo dõi bài nộp & Phân trang Dark Mode](docs/screenshots/06-admin-pagination-dark.png)<br />**Theo dõi bài nộp & Phân trang (Dark Mode)** — Lọc bài/trạng thái, xem mã nguồn & Xuất CSV Excel |
+| ![Đề bài Markdown & KaTeX](docs/screenshots/07-solve-markdown-katex.png)<br />**Đề bài Markdown & KaTeX** — Công thức toán LaTeX sắc nét, an toàn XSS & xem trước trực tiếp | ![Bảng điểm & Tiến độ Sinh viên](docs/screenshots/08-admin-gradebook-light.png)<br />**Bảng điểm & Tiến độ Sinh viên (`/admin`)** — Thanh tiến độ giải bài, điểm thang 10, tìm kiếm & xuất CSV |
 
 ---
 
@@ -29,11 +30,11 @@ Hệ thống web chấm bài lập trình C++ tự động phục vụ giảng d
 flowchart LR
     subgraph Frontend ["1. Frontend (/frontend — Port 5173)"]
         StudentUI["Sinh viên: Danh sách bài tập, Monaco Editor C++,\nKết quả chấm & Lịch sử nộp bài"]
-        AdminUI["Giảng viên (/admin): CRUD bài tập,\nUpload test case .txt & Theo dõi bài nộp"]
+        AdminUI["Giảng viên (/admin): CRUD bài tập, Upload .txt,\nTheo dõi bài nộp, Bảng điểm & Thống kê"]
     end
 
     subgraph Backend ["2. Backend API (/backend — Port 3000)"]
-        Express["Node.js + Express REST API\nJWT Auth (bcryptjs) · RBAC · Multer"]
+        Express["Node.js + Express REST API\nJWT Auth · RBAC · Multer · Concurrency Queue"]
     end
 
     subgraph Infra ["3. Hạ tầng Docker (/judge0)"]
@@ -49,7 +50,7 @@ flowchart LR
     StudentUI -->|"HTTP/JSON + Bearer JWT"| Express
     AdminUI -->|"HTTP/JSON + multipart/form-data"| Express
     Express -->|"pg Pool (5432)"| AppDB
-    Express -->|"Async POST (wait=false) + Polling (2358)"| J0Server
+    Express -->|"Batch API + Fail-fast CE (2358)"| J0Server
     J0Server <--> J0Redis
     J0Server <--> J0DB
     J0Worker <--> J0Redis
@@ -188,7 +189,7 @@ Sau khi chạy `npm.cmd --prefix backend run db:init`, hệ thống tạo sẵn 
 
 | Vai trò | Tên đăng nhập | Mật khẩu | Họ tên hiển thị | Quyền hạn |
 | --- | --- | --- | --- | --- |
-| **Giảng viên (`admin`)** | `admin` | `Admin@123` | Giảng viên Quản trị | Toàn quyền truy cập `/admin` (quản lý bài tập, upload test `.txt`, xem test ẩn, theo dõi bài nộp) |
+| **Giảng viên (`admin`)** | `admin` | `Admin@123` | Giảng viên Quản trị | Toàn quyền truy cập `/admin` (quản lý bài tập, upload test `.txt`, xem test ẩn, theo dõi bài nộp, bảng điểm, thống kê & xuất CSV) |
 | **Sinh viên (`student`)** | `student` | `Student@123` | Nguyễn Văn A | Xem danh sách bài, làm bài & nộp code C++, xem lịch sử cá nhân (bị chặn `403` ở `/admin`) |
 
 *(Sinh viên mới cũng có thể tự đăng ký tài khoản tại trang `/register`.)*
@@ -257,7 +258,7 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | **Problems** | `GET /api/problems` | Public / Optional JWT | Danh sách bài tập kèm `user_status` (`AC` / `ATTEMPTED` / `null`) cho tài khoản đang đăng nhập |
 | **Problems** | `GET /api/problems/:id` | Public | Chi tiết đề bài kèm **chỉ các test mẫu (`is_sample = true`)** |
 | **Run Code** | `POST /api/run` | Public (Rate-limited) | Chạy thử mã nguồn C++ với `stdin` tùy chỉnh trên Judge0 (trả `stdout`/`stderr`/`compile_output`, **không** lưu DB) |
-| **Submissions** | `POST /api/submissions` | Public / Optional JWT (Rate-limited) | Gửi bài C++ chấm bất đồng bộ qua Judge0 (tối ưu **Fail-fast CE**), lưu DB (`user_id` nếu đã đăng nhập) |
+| **Submissions** | `POST /api/submissions` | Public / Optional JWT (Rate-limited) | Gửi bài C++ chấm bất đồng bộ qua Judge0 (**Batch API + Fail-fast CE + Concurrency Queue**), lưu DB (`user_id` nếu đã đăng nhập) |
 | **Submissions** | `GET /api/submissions?problem_id=...` | Optional JWT | Lịch sử các lần nộp gần nhất của chính tài khoản đang đăng nhập (`[]` nếu chưa đăng nhập) |
 | **Submissions** | `GET /api/submissions/:id` | Optional JWT | Chi tiết một lần nộp bài (chặn `403` nếu không phải chủ sở hữu hoặc `admin`) |
 | **Admin** | `GET /api/admin/stats` | JWT + `admin` | Thống kê tổng quan (tổng bài tập, sinh viên, lượt nộp, phân bố AC/WA/TLE/CE/RE và tỷ lệ AC theo bài) |
