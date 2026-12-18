@@ -27,6 +27,7 @@ function formatSubmissionRow(row) {
   return {
     id: row.id,
     problem_id: row.problem_id,
+    source_code: row.source_code,
     language_id: row.language_id,
     status: row.status,
     execution_time: row.execution_time !== null ? Number(row.execution_time) : null,
@@ -64,7 +65,7 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
   const problem = problemResult.rows[0];
 
   const testCasesResult = await pool.query(
-    `SELECT id, input, expected_output, order_index
+    `SELECT id, input, expected_output, is_sample, order_index
      FROM test_cases
      WHERE problem_id = $1
      ORDER BY order_index ASC, id ASC`,
@@ -98,6 +99,7 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
         return {
           test_case_id: tc.id,
           order_index: tc.order_index,
+          is_sample: Boolean(tc.is_sample),
           ...result,
         };
       })
@@ -136,6 +138,39 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
     );
     throw error;
   }
+}
+
+export async function listSubmissions({ problemId, limit } = {}) {
+  const parsedLimit = limit !== undefined ? Number(limit) : 20;
+  const safeLimit = Number.isInteger(parsedLimit)
+    ? Math.min(Math.max(parsedLimit, 1), 50)
+    : 20;
+
+  if (problemId !== undefined && problemId !== '') {
+    const parsedProblemId = Number(problemId);
+    if (!Number.isInteger(parsedProblemId) || parsedProblemId <= 0) {
+      throw createHttpError(400, 'problem_id must be a positive integer');
+    }
+
+    const result = await pool.query(
+      `SELECT *
+       FROM submissions
+       WHERE problem_id = $1
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2`,
+      [parsedProblemId, safeLimit]
+    );
+    return result.rows.map(formatSubmissionRow);
+  }
+
+  const result = await pool.query(
+    `SELECT *
+     FROM submissions
+     ORDER BY created_at DESC, id DESC
+     LIMIT $1`,
+    [safeLimit]
+  );
+  return result.rows.map(formatSubmissionRow);
 }
 
 export async function getSubmissionById(id) {

@@ -1,7 +1,23 @@
 import { Router } from 'express';
-import { createAndGradeSubmission, getSubmissionById } from '../services/submission.service.js';
+import {
+  createAndGradeSubmission,
+  getSubmissionById,
+  listSubmissions,
+} from '../services/submission.service.js';
 
 const router = Router();
+
+router.get('/', async (req, res, next) => {
+  try {
+    const submissions = await listSubmissions({
+      problemId: req.query.problem_id,
+      limit: req.query.limit,
+    });
+    res.json({ submissions });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.post('/', async (req, res, next) => {
   try {
