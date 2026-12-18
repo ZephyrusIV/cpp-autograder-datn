@@ -1,0 +1,17 @@
+{
+  "name": "cpp-autograder-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "db:init": "node src/db/init.js",
+    "test:grader": "node scripts/test-grader.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

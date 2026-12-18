@@ -1,0 +1,152 @@
+import { pool } from '../db/pool.js';
+import { env } from '../config/env.js';
+import { runTestCaseOnJudge0 } from './judge0.service.js';
+
+const VERDICT_PRIORITY = ['CE', 'IE', 'TLE', 'RE', 'WA', 'AC'];
+
+function createHttpError(statusCode, message) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
+
+function aggregateVerdict(results) {
+  const statuses = new Set(results.map((item) => item.status));
+  for (const verdict of VERDICT_PRIORITY) {
+    if (statuses.has(verdict)) {
+      return verdict;
+    }
+  }
+  return 'IE';
+}
+
+function formatSubmissionRow(row) {
+  const testCaseResults = Array.isArray(row.test_case_results) ? row.test_case_results : [];
+  const passedCount = testCaseResults.filter((tc) => tc.status === 'AC').length;
+
+  return {
+    id: row.id,
+    problem_id: row.problem_id,
+    language_id: row.language_id,
+    status: row.status,
+    execution_time: row.execution_time !== null ? Number(row.execution_time) : null,
+    memory_used: row.memory_used !== null ? Number(row.memory_used) : null,
+    compile_output: row.compile_output,
+    passed_test_cases: passedCount,
+    total_test_cases: testCaseResults.length,
+    test_case_results: testCaseResults,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+export async function createAndGradeSubmission({ problemId, sourceCode, languageId }) {
+  const parsedProblemId = Number(problemId);
+  if (!Number.isInteger(parsedProblemId) || parsedProblemId <= 0) {
+    throw createHttpError(400, 'problem_id must be a positive integer');
+  }
+  if (typeof sourceCode !== 'string' || sourceCode.trim().length === 0) {
+    throw createHttpError(400, 'source_code must be a non-empty string');
+  }
+
+  const resolvedLanguageId = languageId !== undefined ? Number(languageId) : env.judge0.cppLanguageId;
+  if (!Number.isInteger(resolvedLanguageId) || resolvedLanguageId <= 0) {
+    throw createHttpError(400, 'language_id must be a positive integer');
+  }
+
+  const problemResult = await pool.query(
+    'SELECT id, title, time_limit, memory_limit FROM problems WHERE id = $1',
+    [parsedProblemId]
+  );
+  if (problemResult.rowCount === 0) {
+    throw createHttpError(404, `Problem ${parsedProblemId} not found`);
+  }
+  const problem = problemResult.rows[0];
+
+  const testCasesResult = await pool.query(
+    `SELECT id, input, expected_output, order_index
+     FROM test_cases
+     WHERE problem_id = $1
+     ORDER BY order_index ASC, id ASC`,
+    [parsedProblemId]
+  );
+  if (testCasesResult.rowCount === 0) {
+    throw createHttpError(400, `Problem ${parsedProblemId} has no test cases`);
+  }
+  const testCases = testCasesResult.rows;
+
+  const insertResult = await pool.query(
+    `INSERT INTO submissions (problem_id, source_code, language_id, status)
+     VALUES ($1, $2, $3, 'JUDGING')
+     RETURNING id`,
+    [parsedProblemId, sourceCode, resolvedLanguageId]
+  );
+  const submissionId = insertResult.rows[0].id;
+
+  try {
+    const rawResults = await Promise.all(
+      testCases.map(async (tc) => {
+        const result = await runTestCaseOnJudge0({
+          sourceCode,
+          languageId: resolvedLanguageId,
+          stdin: tc.input,
+          expectedOutput: tc.expected_output,
+          cpuTimeLimit: problem.time_limit,
+          memoryLimit: problem.memory_limit,
+        });
+
+        return {
+          test_case_id: tc.id,
+          order_index: tc.order_index,
+          ...result,
+        };
+      })
+    );
+
+    const overallStatus = aggregateVerdict(rawResults);
+    const times = rawResults.map((r) => r.time).filter((t) => typeof t === 'number' && !Number.isNaN(t));
+    const memories = rawResults.map((r) => r.memory).filter((m) => typeof m === 'number' && !Number.isNaN(m));
+
+    const maxTime = times.length > 0 ? Math.max(...times) : null;
+    const maxMemory = memories.length > 0 ? Math.max(...memories) : null;
+    const compileOutput = rawResults.find((r) => r.compile_output)?.compile_output ?? null;
+
+    const updateResult = await pool.query(
+      `UPDATE submissions
+       SET status = $1,
+           execution_time = $2,
+           memory_used = $3,
+           compile_output = $4,
+           test_case_results = $5::jsonb,
+           updated_at = NOW()
+       WHERE id = $6
+       RETURNING *`,
+      [overallStatus, maxTime, maxMemory, compileOutput, JSON.stringify(rawResults), submissionId]
+    );
+
+    return formatSubmissionRow(updateResult.rows[0]);
+  } catch (error) {
+    await pool.query(
+      `UPDATE submissions
+       SET status = 'IE',
+           compile_output = $1,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [error.message, submissionId]
+    );
+    throw error;
+  }
+}
+
+export async function getSubmissionById(id) {
+  const parsedId = Number(id);
+  if (!Number.isInteger(parsedId) || parsedId <= 0) {
+    throw createHttpError(400, 'Submission id must be a positive integer');
+  }
+
+  const result = await pool.query('SELECT * FROM submissions WHERE id = $1', [parsedId]);
+  if (result.rowCount === 0) {
+    return null;
+  }
+  return formatSubmissionRow(result.rows[0]);
+}
