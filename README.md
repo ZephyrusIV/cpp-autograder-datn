@@ -48,7 +48,7 @@ flowchart LR
 ## 2. Cấu trúc thư mục dự án
 
 ```text
-D:\DATN\
+cpp-autograder-datn/
 ├── judge0/                     # Docker Compose cho Judge0 CE + App PostgreSQL
 │   ├── docker-compose.yml
 │   ├── judge0.conf.example
@@ -94,7 +94,7 @@ Image chính thức `judge0/judge0:1.13.1` sử dụng sandbox **`isolate 1.8.1`
 
 ### Bước 1: Tạo file cấu hình từ các file `.example`
 
-Chạy tại thư mục gốc `D:\DATN`:
+Chạy tại thư mục gốc dự án (`cpp-autograder-datn/`):
 
 ```powershell
 Copy-Item judge0\.env.example judge0\.env
@@ -197,10 +197,10 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 
 1. Đăng nhập bằng tài khoản **`admin`** / **`Admin@123`** và mở **`/admin`**.
 2. Ở tab **Quản lý bài tập**, nhấn **Thêm bài tập mới** và dán nội dung từ `demo-testcases/palindrome/de_bai.txt`.
-3. Chuyển sang tab **Quản lý Test case**, chọn bài vừa tạo, chế độ **Upload file `.txt`**:
-   - Upload `01_in.txt` + `01_out.txt` -> tích chọn `is_sample` (Test mẫu 1).
-   - Upload `02_in.txt` + `02_out.txt` -> tích chọn `is_sample` (Test mẫu 2).
-   - Upload `03_in.txt` + `03_out.txt` -> **bỏ chọn** `is_sample` (Test ẩn 1).
+3. Chuyển sang tab **Quản lý Test case**, chọn bài vừa tạo (mặc định ở chế độ **Upload hàng loạt (.txt)**):
+   - Chọn cùng lúc toàn bộ các file trong `demo-testcases/palindrome/` — hệ thống tự động ghép thành **3 cặp** (`01`, `02`, `03`) và cảnh báo bỏ qua file lẻ `de_bai.txt`.
+   - Tích chọn `is_sample` (**Mẫu**) cho cặp `01` & `02`, để trống (**Ẩn**) cho cặp `03`, rồi bấm **Tải lên tất cả**.
+   - *(Ngoài ra, hệ thống vẫn hỗ trợ chế độ **1 cặp .txt** và **Nhập tay** ngay trên thanh chuyển chế độ.)*
 4. Đăng xuất, đăng nhập tài khoản **`student`** / **`Student@123`**, mở bài vừa tạo (xác nhận chỉ thấy 2 test mẫu), nộp lời giải C++ và kiểm tra kết quả **AC** rồi quay lại tab **Theo dõi bài nộp** ở `/admin`.
 
 *(Backend tự động loại bỏ UTF-8 BOM nếu có và chuẩn hóa ký tự xuống dòng CRLF `\r\n` sang LF `\n` khi đọc file `.txt` upload từ Windows.)*
@@ -212,8 +212,8 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | Nhóm | Endpoint | Quyền truy cập | Mô tả |
 | --- | --- | --- | --- |
 | **Health** | `GET /api/health` | Public | Kiểm tra trạng thái Backend & kết nối DB |
-| **Auth** | `POST /api/auth/register` | Public | Đăng ký tài khoản `student` |
-| **Auth** | `POST /api/auth/login` | Public | Đăng nhập, trả về JWT token & thông tin user |
+| **Auth** | `POST /api/auth/register` | Public (Rate-limited) | Đăng ký tài khoản `student` |
+| **Auth** | `POST /api/auth/login` | Public (Rate-limited) | Đăng nhập, trả về JWT token & thông tin user |
 | **Auth** | `GET /api/auth/me` | Bearer JWT | Lấy thông tin người dùng hiện tại |
 | **Problems** | `GET /api/problems` | Public / Optional JWT | Danh sách bài tập kèm `user_status` (`AC` / `ATTEMPTED` / `null`) cho tài khoản đang đăng nhập |
 | **Problems** | `GET /api/problems/:id` | Public | Chi tiết đề bài kèm **chỉ các test mẫu (`is_sample = true`)** |
@@ -226,14 +226,27 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | **Admin** | `GET/POST /api/admin/problems/:id/test-cases`, `DELETE /api/admin/test-cases/:id` | JWT + `admin` | Xem cả test mẫu & ẩn, thêm JSON hoặc **Upload 1 cặp / hàng loạt file `.txt`** |
 | **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi toàn bộ lượt nộp của sinh viên (lọc theo `problem_id`, `status`, hỗ trợ **Xuất CSV UTF-8 BOM** cho Excel) |
 
-### Tính năng nổi bật (Ưu tiên 5 & Ưu tiên 6)
-- **Sample Test Diff khi WA**: Tự động so sánh 2 cột *"Kết quả mong đợi"* vs *"Chương trình của bạn in ra"* và tô sáng dòng lệch cho test mẫu (`is_sample = true`), đồng thời **bảo mật tuyệt đối** không lộ dữ liệu test ẩn (`is_sample = false`).
-- **Bulk Upload `.txt`**: Chọn nhiều file `.txt` cùng lúc (ví dụ trọn bộ 6 file trong `demo-testcases/palindrome/`), tự động ghép cặp theo tiền tố tên file, chọn `is_sample` từng cặp và tải lên tuần tự.
-- **Thống kê Pure SVG trên `/admin`**: Biểu đồ Donut phân bố `AC`/`WA`/`TLE`/`CE`/`RE` và biểu đồ cột ngang tỷ lệ AC theo từng bài tập bằng Pure SVG + MD3 CSS Tokens (không cài thư viện chart ngoài).
-- **Tiện ích IDE & Code-splitting**: Thanh kéo **Resizable Split-Pane** (`28%–62%`, lưu `localStorage`, nhấp đúp đặt lại), phím tắt Monaco Editor **`Ctrl + Enter`** (Chạy thử) & **`Ctrl + Shift + Enter`** (Nộp bài), nút **Nạp code** từ Lịch sử nộp bài (`GET /api/submissions/:id`), và tách chunk theo route bằng `React.lazy` + `Suspense`.
-- **Chạy thử (`POST /api/run`)**: Cho phép sinh viên tự nhập `stdin` và kiểm tra `stdout`/`stderr`/lỗi biên dịch GCC ngay dưới Monaco Editor mà không ảnh hưởng lịch sử nộp bài.
-- **Fail-fast Compilation Error**: Khi nộp bài, hệ thống chấm test đầu tiên trước; nếu gặp `CE` thì dừng ngay không gửi các test còn lại sang Judge0.
-- **Đánh dấu "Đã giải" & Chip tiến độ**: Hiển thị biểu tượng `check_circle` / `pending` và chip `"Đã giải X / Y bài"` theo từng tài khoản.
-- **Bảo vệ Rate Limiting (`express-rate-limit`)**: Chống spam đăng nhập/đăng ký (`15 req / 15 phút`) và nộp/chạy bài (`30 req / phút`), trả HTTP `429` kèm thông báo tiếng Việt.
-- **Xuất bảng điểm CSV**: Xuất đúng danh sách đang lọc ở `/admin` với UTF-8 BOM (`\uFEFF`) và tách riêng 2 cột `Test đạt`, `Tổng test` tương thích chuẩn Microsoft Excel.
-- **MD3 Dark Mode**: Nút chuyển giao diện Sáng/Tối (`dark_mode` / `light_mode`) trên Top App Bar, lưu `localStorage` (`cpp_autograder_theme`) và nạp sớm trong `<head>` không nháy trắng.
+---
+
+## 9. Tính năng nổi bật
+
+### Trải nghiệm Sinh viên & IDE
+- **Phím tắt toàn trang làm bài**: `Ctrl + Enter` (Chạy thử) và `Ctrl + Shift + Enter` (Nộp bài) hoạt động trên toàn trang làm bài (kể cả khi con trỏ đang focus trong ô `stdin`), tự động tạm dừng khi hộp thoại xác nhận đang mở.
+- **Bố cục IDE Split-Pane linh hoạt**: **Resizable Split-Pane ngang** (`28%–62%`) kết hợp **thanh kéo dọc chỉnh chiều cao khung Console** (gộp 2 tab *Chạy thử* / *Kết quả chấm*, thu gọn/mở rộng được, lưu `localStorage`, nhấp đúp đặt lại mặc định).
+- **Hộp thoại xác nhận đặt lại code mẫu**: Mở hộp thoại MD3 xác nhận khi bấm *Đặt lại code mẫu* lúc mã nguồn đã thay đổi, tránh bấm nhầm mất bài đang làm.
+- **Sample Test Diff khi WA**: So sánh 2 cột *"Kết quả mong đợi"* vs *"Chương trình của bạn in ra"* bằng font `JetBrains Mono` và tô sáng dòng lệch cho test mẫu (`is_sample = true`).
+- **Nạp code từ Lịch sử & Chạy thử tùy chỉnh**: Nạp lại mã nguồn các lần nộp trước (`GET /api/submissions/:id`) vào Monaco Editor; chạy thử với `stdin` tự nhập (`POST /api/run`) xem `stdout`/`stderr`/lỗi biên dịch GCC mà không ảnh hưởng lịch sử nộp bài.
+- **Đánh dấu "Đã giải" & MD3 Dark Mode**: Hiển thị trạng thái `Đã giải` / `Đã thử`, chip tiến độ `"Đã giải X / Y bài"` theo tài khoản và nút chuyển Sáng/Tối (`cpp_autograder_theme`, nạp sớm trong `<head>` không nháy trắng).
+
+### Tiện ích Giảng viên (`/admin`)
+- **Bulk Upload `.txt`**: Chọn nhiều file `.txt` cùng lúc, tự động ghép cặp theo tiền tố tên file, cảnh báo file lẻ chưa ghép được, tùy chọn `is_sample` riêng từng cặp và tải lên tuần tự (kèm chế độ *1 cặp `.txt`* và *Nhập tay*).
+- **Hộp thoại MD3 xác nhận thao tác xóa**: Xác nhận an toàn trước khi xóa bài tập hoặc xóa test case (hiển thị rõ STT và phân loại Mẫu/Ẩn).
+- **Xuất bảng điểm CSV**: Xuất đúng danh sách bài nộp đang lọc với UTF-8 BOM (`\uFEFF`) và tách riêng 2 cột `Test đạt`, `Tổng test` tương thích chuẩn Microsoft Excel.
+- **Thống kê tổng quan**: Biểu đồ Donut phân bố `AC`/`WA`/`TLE`/`CE`/`RE` (và `IE` nếu có) bằng **Pure SVG** kết hợp **thanh tiến độ tỷ lệ AC theo bài tập thuần CSS** (không cài thư viện biểu đồ ngoài).
+
+### Hiệu năng & Bảo mật
+- **Fail-fast Compilation Error**: Chấm test case đầu tiên trước; nếu gặp `CE` thì dừng ngay, không gửi các test còn lại sang Judge0.
+- **Bảo vệ Rate Limiting (`express-rate-limit`)**: Giới hạn tần suất đăng nhập/đăng ký (`15 req / 15 phút`) và nộp/chạy bài (`30 req / phút`), trả HTTP `429` kèm thông báo tiếng Việt.
+- **Cách ly dữ liệu theo `user_id`**: Lịch sử nộp bài, trạng thái đã giải và bản nháp `localStorage` được tách biệt hoàn toàn theo từng tài khoản; chặn `403` khi truy cập bài nộp của người khác.
+- **Bảo mật dữ liệu test ẩn tuyệt đối ở Backend**: Không bao giờ trả về `input`, `expected_output`, `actual_output` hay `stdout` của test ẩn (`is_sample = false`) ở mọi endpoint sinh viên/công khai.
+- **Code-splitting theo route**: Tách chunk riêng cho `ProblemSolvePage` và `AdminPage` bằng `React.lazy` + `Suspense` giúp tải nhanh trang danh sách bài tập.
