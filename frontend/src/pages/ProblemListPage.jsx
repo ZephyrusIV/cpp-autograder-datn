@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchProblems } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -18,33 +18,22 @@ export function ProblemListPage() {
   const [search, setSearch] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState('Tất cả');
 
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await fetchProblems();
-        if (active) {
-          setProblems(data);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err.message || 'Không thể tải danh sách bài tập');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
+  const loadProblems = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await fetchProblems();
+      setProblems(data);
+    } catch (err) {
+      setError(err.message || 'Không thể tải danh sách bài tập');
+    } finally {
+      setLoading(false);
     }
+  }, []);
 
-    load();
-    return () => {
-      active = false;
-    };
-  }, [userId]);
+  useEffect(() => {
+    loadProblems();
+  }, [userId, loadProblems]);
 
   const solvedCount = useMemo(
     () => problems.filter((problem) => problem.user_status === 'AC').length,
@@ -78,10 +67,26 @@ export function ProblemListPage() {
           </p>
         </div>
 
-        <div className="md-stat-pill">
-          <MdIcon name="layers" size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
-          <span>Tổng bài tập</span>
-          <strong>{problems.length}</strong>
+        <div className="md-header-stats">
+          {isAuthenticated && (
+            <span className="md-progress-chip">
+              <MdIcon
+                name="check_circle"
+                size={18}
+                filled
+                style={{ color: 'var(--md-sys-color-ac)' }}
+              />
+              <span>
+                Đã giải <strong>{solvedCount} / {problems.length}</strong> bài
+              </span>
+            </span>
+          )}
+
+          <div className="md-stat-pill">
+            <MdIcon name="layers" size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
+            <span>Tổng bài tập</span>
+            <strong>{problems.length}</strong>
+          </div>
         </div>
       </div>
 
@@ -114,20 +119,6 @@ export function ProblemListPage() {
         </div>
 
         <div className="md-chip-group" role="group" aria-label="Lọc theo độ khó">
-          {isAuthenticated && (
-            <span className="md-progress-chip">
-              <MdIcon
-                name="check_circle"
-                size={16}
-                filled
-                style={{ color: 'var(--md-sys-color-ac)' }}
-              />
-              <span>
-                Đã giải {solvedCount} / {problems.length} bài
-              </span>
-            </span>
-          )}
-
           {DIFFICULTY_FILTERS.map((level) => {
             const selected = difficultyFilter === level;
             return (
@@ -147,12 +138,23 @@ export function ProblemListPage() {
       </div>
 
       {error && (
-        <div className="md-alert md-alert-error" style={{ marginBottom: 20 }}>
-          <MdIcon name="error" size={20} filled />
-          <div>
-            <p style={{ fontWeight: 600 }}>Lỗi kết nối máy chủ</p>
-            <p style={{ marginTop: 2, fontWeight: 400 }}>{error}</p>
+        <div className="md-alert md-alert-error md-alert-with-action" style={{ marginBottom: 20 }}>
+          <div className="md-alert-main">
+            <MdIcon name="error" size={20} filled />
+            <div>
+              <p style={{ fontWeight: 600 }}>Lỗi kết nối máy chủ</p>
+              <p style={{ marginTop: 2, fontWeight: 400 }}>{error}</p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={loadProblems}
+            disabled={loading}
+            className="md-btn md-btn-outlined-neutral md-btn-sm"
+          >
+            <MdIcon name="refresh" size={16} />
+            <span>Thử lại</span>
+          </button>
         </div>
       )}
 
@@ -161,7 +163,7 @@ export function ProblemListPage() {
           <table className="md-table">
             <thead>
               <tr>
-                <th style={{ width: 64 }}>Trạng thái</th>
+                <th className="col-status">Trạng thái</th>
                 <th style={{ width: 64 }}>#</th>
                 <th>Tiêu đề</th>
                 <th>Độ khó</th>
@@ -196,7 +198,7 @@ export function ProblemListPage() {
               ) : (
                 filteredProblems.map((problem) => (
                   <tr key={problem.id}>
-                    <td style={{ textAlign: 'center' }}>
+                    <td className="col-status">
                       {problem.user_status === 'AC' ? (
                         <MdIcon
                           name="check_circle"

@@ -1,17 +1,40 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
 
+function resolvePostLoginTarget(targetUser, requestedFrom) {
+  const isSafeInternal =
+    typeof requestedFrom === 'string' &&
+    requestedFrom.startsWith('/') &&
+    !requestedFrom.startsWith('//') &&
+    requestedFrom !== '/login' &&
+    requestedFrom !== '/register';
+  const canAccessRequested =
+    isSafeInternal && !(requestedFrom.startsWith('/admin') && targetUser?.role !== 'admin');
+
+  if (canAccessRequested) {
+    return requestedFrom;
+  }
+  return targetUser?.role === 'admin' ? '/admin' : '/';
+}
+
 export function LoginPage() {
-  const { login } = useAuth();
+  const { user, loading: authLoading, isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+
+  const requestedFrom = location.state?.from;
+
+  if (!authLoading && isAuthenticated) {
+    return <Navigate to={resolvePostLoginTarget(user, requestedFrom)} replace />;
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -23,16 +46,8 @@ export function LoginPage() {
     try {
       setSubmitting(true);
       setError(null);
-      const user = await login({ username: username.trim(), password });
-      const requestedFrom = location.state?.from;
-      const canAccessRequested =
-        requestedFrom && !(requestedFrom.startsWith('/admin') && user.role !== 'admin');
-      const redirectTo = canAccessRequested
-        ? requestedFrom
-        : user.role === 'admin'
-          ? '/admin'
-          : '/';
-      navigate(redirectTo, { replace: true });
+      const loggedInUser = await login({ username: username.trim(), password });
+      navigate(resolvePostLoginTarget(loggedInUser, requestedFrom), { replace: true });
     } catch (err) {
       setError(err.message || 'Đăng nhập thất bại');
     } finally {
@@ -69,6 +84,7 @@ export function LoginPage() {
               id="login-username"
               name="username"
               type="text"
+              autoFocus
               autoComplete="username"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
@@ -81,16 +97,27 @@ export function LoginPage() {
             <label htmlFor="login-password" className="md-field-label">
               Mật khẩu
             </label>
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Nhập mật khẩu"
-              className="md-input"
-            />
+            <div className="md-password-wrap">
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Nhập mật khẩu"
+                className="md-input md-input-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="md-icon-btn md-password-toggle"
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                <MdIcon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
+              </button>
+            </div>
           </div>
 
           <button

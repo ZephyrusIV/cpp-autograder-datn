@@ -1,23 +1,36 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { user, loading: authLoading, isAuthenticated, register } = useAuth();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
+  if (!authLoading && isAuthenticated) {
+    return <Navigate to={user?.role === 'admin' ? '/admin' : '/'} replace />;
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!fullName.trim() || !username.trim() || !password) {
+    const trimmedFullName = fullName.trim();
+    const trimmedUsername = username.trim();
+
+    if (!trimmedFullName || !trimmedUsername || !password) {
       setError('Vui lòng nhập đầy đủ thông tin.');
+      return;
+    }
+    if (/\s/.test(trimmedUsername)) {
+      setError('Tên đăng nhập không được chứa khoảng trắng.');
       return;
     }
     if (password.length < 6) {
@@ -33,8 +46,8 @@ export function RegisterPage() {
       setSubmitting(true);
       setError(null);
       await register({
-        fullName: fullName.trim(),
-        username: username.trim(),
+        fullName: trimmedFullName,
+        username: trimmedUsername,
         password,
       });
       navigate('/', { replace: true });
@@ -74,6 +87,8 @@ export function RegisterPage() {
               id="register-fullname"
               name="full_name"
               type="text"
+              autoFocus
+              autoComplete="name"
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
               placeholder="Nguyễn Văn B"
@@ -101,32 +116,54 @@ export function RegisterPage() {
             <label htmlFor="register-password" className="md-field-label">
               Mật khẩu
             </label>
-            <input
-              id="register-password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Ít nhất 6 ký tự"
-              className="md-input"
-            />
+            <div className="md-password-wrap">
+              <input
+                id="register-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Ít nhất 6 ký tự"
+                className="md-input md-input-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="md-icon-btn md-password-toggle"
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                <MdIcon name={showPassword ? 'visibility_off' : 'visibility'} size={18} />
+              </button>
+            </div>
           </div>
 
           <div className="md-field">
             <label htmlFor="register-confirm" className="md-field-label">
               Xác nhận mật khẩu
             </label>
-            <input
-              id="register-confirm"
-              name="confirm_password"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Nhập lại mật khẩu"
-              className="md-input"
-            />
+            <div className="md-password-wrap">
+              <input
+                id="register-confirm"
+                name="confirm_password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Nhập lại mật khẩu"
+                className="md-input md-input-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                className="md-icon-btn md-password-toggle"
+                aria-label={showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                title={showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+              >
+                <MdIcon name={showConfirmPassword ? 'visibility_off' : 'visibility'} size={18} />
+              </button>
+            </div>
           </div>
 
           <button

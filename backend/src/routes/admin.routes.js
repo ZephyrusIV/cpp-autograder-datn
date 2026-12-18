@@ -6,6 +6,7 @@ import {
   adminCreateTestCase,
   adminDeleteProblem,
   adminDeleteTestCase,
+  adminGetStats,
   adminListProblems,
   adminListSubmissions,
   adminListTestCases,
@@ -44,6 +45,15 @@ function maybeHandleMultipartTestCase(req, res, next) {
 }
 
 router.use(requireAuth, requireAdmin);
+
+router.get('/stats', async (_req, res, next) => {
+  try {
+    const stats = await adminGetStats();
+    res.json(stats);
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/problems', async (_req, res, next) => {
   try {

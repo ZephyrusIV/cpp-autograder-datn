@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { VerdictBadge } from './StatusBadge.jsx';
 import { MdIcon } from './MdIcon.jsx';
 import { formatExecutionTime, formatMemoryUsage } from '../utils/format.js';
@@ -10,6 +11,108 @@ function getVerdictIconName(status) {
   return 'cancel';
 }
 
+function getVerdictColorVar(status) {
+  if (status === 'AC') return 'var(--md-sys-color-ac)';
+  if (status === 'WA') return 'var(--md-sys-color-wa)';
+  if (status === 'TLE') return 'var(--md-sys-color-tle)';
+  if (status === 'CE') return 'var(--md-sys-color-ce)';
+  if (status === 'RE') return 'var(--md-sys-color-re)';
+  return 'var(--md-sys-color-on-surface-variant)';
+}
+
+function normalizeForDiff(value) {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return String(value).replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n+$/, '');
+}
+
+function SampleDiffBlock({ testCase, orderIndex }) {
+  const expectedText = normalizeForDiff(testCase.expected_output);
+  const actualText = normalizeForDiff(testCase.actual_output);
+  const inputText = normalizeForDiff(testCase.input);
+  const inputPreview = inputText.replace(/\n+/g, ' ↵ ');
+
+  const expectedLines = expectedText.length > 0 ? expectedText.split('\n') : [];
+  const actualLines = actualText.length > 0 ? actualText.split('\n') : [];
+  const maxLines = Math.max(expectedLines.length, actualLines.length, 1);
+
+  return (
+    <div className="sample-diff-card">
+      <div className="sample-diff-header">
+        <span className="md-meta-inline" style={{ fontWeight: 600, fontSize: 12 }}>
+          <MdIcon name="difference" size={16} style={{ color: 'var(--md-sys-color-wa)' }} />
+          <span>So sánh sai khác — Test mẫu #{orderIndex}</span>
+        </span>
+        {inputPreview && (
+          <span className="sample-diff-input-chip">
+            Input:{' '}
+            <code>{inputPreview.length > 60 ? `${inputPreview.slice(0, 60)}...` : inputPreview}</code>
+          </span>
+        )}
+      </div>
+
+      <div className="sample-diff-grid">
+        <div className="sample-diff-col">
+          <div className="sample-diff-col-title">Kết quả mong đợi</div>
+          <div className="sample-diff-lines">
+            {expectedLines.length === 0 ? (
+              <div className="sample-diff-line sample-diff-empty">(trống)</div>
+            ) : (
+              Array.from({ length: maxLines }).map((_, idx) => {
+                const exp = expectedLines[idx];
+                const act = actualLines[idx];
+                const hasLine = exp !== undefined;
+                const isDiff =
+                  (exp !== undefined) !== (act !== undefined) ||
+                  (exp ?? '').trimEnd() !== (act ?? '').trimEnd();
+                return (
+                  <div
+                    key={idx}
+                    className={`sample-diff-line ${isDiff && hasLine ? 'is-expected-diff' : ''}`}
+                  >
+                    <span className="sample-diff-ln">{idx + 1}</span>
+                    <span className="sample-diff-text">{hasLine ? exp : ''}</span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="sample-diff-col">
+          <div className="sample-diff-col-title">Chương trình của bạn in ra</div>
+          <div className="sample-diff-lines">
+            {actualLines.length === 0 ? (
+              <div className="sample-diff-line is-actual-diff sample-diff-empty">(trống)</div>
+            ) : (
+              Array.from({ length: maxLines }).map((_, idx) => {
+                const exp = expectedLines[idx];
+                const act = actualLines[idx];
+                const hasLine = act !== undefined;
+                const isDiff =
+                  (exp !== undefined) !== (act !== undefined) ||
+                  (exp ?? '').trimEnd() !== (act ?? '').trimEnd();
+                return (
+                  <div
+                    key={idx}
+                    className={`sample-diff-line ${isDiff ? 'is-actual-diff' : ''}`}
+                  >
+                    <span className="sample-diff-ln">{idx + 1}</span>
+                    <span className="sample-diff-text">
+                      {hasLine ? act : <em className="sample-diff-empty">(thiếu dòng)</em>}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SubmissionResultPanel({ submission, submitting, error }) {
   if (submitting) {
     return (
@@ -19,7 +122,7 @@ export function SubmissionResultPanel({ submission, submitting, error }) {
           <div>
             <div className="verdict-banner-title">Đang chấm bài trên Judge0...</div>
             <p className="verdict-banner-sub">
-              Hệ thống đang biên dịch mã nguồn C++ và thực thi song song trên tất cả test cases.
+              Hệ thống đang biên dịch mã nguồn C++ và thực thi trên tất cả test cases.
             </p>
           </div>
         </div>
@@ -41,12 +144,12 @@ export function SubmissionResultPanel({ submission, submitting, error }) {
 
   if (!submission) {
     return (
-      <div className="md-card md-empty-state">
-        <MdIcon name="terminal" size={32} />
-        <p style={{ marginTop: 10, fontWeight: 600, color: 'var(--md-sys-color-on-surface)' }}>
+      <div className="md-empty-state" style={{ padding: '18px 14px' }}>
+        <MdIcon name="fact_check" size={26} />
+        <p style={{ marginTop: 6, fontWeight: 600, fontSize: 13.5, color: 'var(--md-sys-color-on-surface)' }}>
           Chưa có kết quả chấm bài
         </p>
-        <p style={{ marginTop: 4, fontSize: 13 }}>
+        <p style={{ marginTop: 4, fontSize: 12.5 }}>
           Viết lời giải C++ trong khung soạn thảo và nhấn <strong>Nộp bài</strong> để xem kết quả chi tiết.
         </p>
       </div>
@@ -62,7 +165,7 @@ export function SubmissionResultPanel({ submission, submitting, error }) {
     <div className="result-stack">
       <div className={`verdict-banner ${meta.className}`}>
         <div className="verdict-banner-left">
-          <MdIcon name={getVerdictIconName(submission.status)} size={28} filled />
+          <MdIcon name={getVerdictIconName(submission.status)} size={24} filled />
           <div>
             <div className="verdict-banner-title">
               <span>{meta.viLabel}</span>
@@ -99,7 +202,7 @@ export function SubmissionResultPanel({ submission, submitting, error }) {
       )}
 
       {testResults.length > 0 && (
-        <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div className="md-card-outlined" style={{ overflow: 'hidden' }}>
           <div className="result-table-header">Chi tiết từng Test Case</div>
           <div className="md-table-wrap">
             <table className="md-table md-table-compact">
@@ -115,42 +218,52 @@ export function SubmissionResultPanel({ submission, submitting, error }) {
               </thead>
               <tbody>
                 {testResults.map((tc, index) => {
-                  const isPass = tc.status === 'AC';
+                  const orderIndex = tc.order_index ?? index + 1;
+                  const isSample = tc.is_sample === true;
+                  const showSampleDiff =
+                    isSample && tc.status === 'WA' && tc.expected_output !== undefined;
+
                   return (
-                    <tr key={tc.test_case_id ?? index}>
-                      <td className="md-mono" style={{ fontWeight: 600 }}>
-                        #{tc.order_index ?? index + 1}
-                      </td>
-                      <td>
-                        <span
-                          className={`md-badge ${
-                            tc.is_sample === true ? 'md-sample-tag' : 'md-hidden-tag'
-                          }`}
-                        >
-                          {tc.is_sample === true ? 'Mẫu' : 'Ẩn'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="md-meta-inline">
-                          <MdIcon
-                            name={isPass ? 'check_circle' : 'cancel'}
-                            size={18}
-                            filled
-                            style={{
-                              color: isPass
-                                ? 'var(--md-sys-color-ac)'
-                                : 'var(--md-sys-color-wa)',
-                            }}
-                          />
-                          <VerdictBadge status={tc.status} />
-                        </span>
-                      </td>
-                      <td className="md-mono">{formatExecutionTime(tc.time)}</td>
-                      <td className="md-mono">{formatMemoryUsage(tc.memory)}</td>
-                      <td style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                        {tc.judge0_status_description || '—'}
-                      </td>
-                    </tr>
+                    <Fragment key={tc.test_case_id ?? index}>
+                      <tr>
+                        <td className="md-mono" style={{ fontWeight: 600 }}>
+                          #{orderIndex}
+                        </td>
+                        <td>
+                          <span
+                            className={`md-badge ${isSample ? 'md-sample-tag' : 'md-hidden-tag'}`}
+                          >
+                            {isSample ? 'Mẫu' : 'Ẩn'}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="md-meta-inline">
+                            <MdIcon
+                              name={getVerdictIconName(tc.status)}
+                              size={18}
+                              filled
+                              style={{ color: getVerdictColorVar(tc.status) }}
+                            />
+                            <VerdictBadge status={tc.status} />
+                          </span>
+                        </td>
+                        <td className="md-mono">{formatExecutionTime(tc.time)}</td>
+                        <td className="md-mono">{formatMemoryUsage(tc.memory)}</td>
+                        <td style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                          {!isSample && tc.status === 'WA'
+                            ? 'Test ẩn — không hiển thị chi tiết dữ liệu'
+                            : tc.judge0_status_description || '—'}
+                        </td>
+                      </tr>
+
+                      {showSampleDiff && (
+                        <tr className="sample-diff-row">
+                          <td colSpan={6}>
+                            <SampleDiffBlock testCase={tc} orderIndex={orderIndex} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>

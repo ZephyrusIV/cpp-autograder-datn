@@ -93,6 +93,10 @@ export async function fetchSubmissionsByProblem(problemId, limit = 20) {
   return data.submissions || [];
 }
 
+export async function fetchSubmissionById(id) {
+  return request(`/api/submissions/${id}`);
+}
+
 export async function submitSolution({ problemId, sourceCode }) {
   return request('/api/submissions', {
     method: 'POST',
@@ -185,4 +189,8 @@ export async function adminFetchSubmissions({ problemId = '', status = '', limit
   const queryString = params.toString();
   const data = await request(`/api/admin/submissions${queryString ? `?${queryString}` : ''}`);
   return data.submissions || [];
+}
+
+export async function adminFetchStats() {
+  return request('/api/admin/stats');
 }

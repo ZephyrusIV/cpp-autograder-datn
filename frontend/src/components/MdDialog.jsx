@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { MdIcon } from './MdIcon.jsx';
 
 export function MdDialog({
@@ -12,6 +12,9 @@ export function MdDialog({
   actions,
   size = 'md',
 }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) {
       return undefined;
@@ -19,7 +22,7 @@ export function MdDialog({
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
       }
     }
 
@@ -31,7 +34,7 @@ export function MdDialog({
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;

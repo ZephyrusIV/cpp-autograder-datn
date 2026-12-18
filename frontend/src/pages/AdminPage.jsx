@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { adminFetchProblems } from '../api/client.js';
+import { adminFetchProblems, adminFetchStats } from '../api/client.js';
 import { AdminProblemsTab } from '../components/admin/AdminProblemsTab.jsx';
 import { AdminTestCasesTab } from '../components/admin/AdminTestCasesTab.jsx';
 import { AdminSubmissionsTab } from '../components/admin/AdminSubmissionsTab.jsx';
+import { AdminStatsPanel } from '../components/admin/AdminStatsPanel.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
 
 const TABS = [
@@ -16,32 +17,45 @@ export function AdminPage() {
   const [problems, setProblems] = useState([]);
   const [loadingProblems, setLoadingProblems] = useState(true);
   const [selectedProblemId, setSelectedProblemId] = useState('');
+  const [adminStats, setAdminStats] = useState(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+  const [dashboardError, setDashboardError] = useState(null);
 
-  const loadProblems = useCallback(async () => {
+  const loadDashboardData = useCallback(async () => {
     try {
       setLoadingProblems(true);
-      const list = await adminFetchProblems();
+      setLoadingStats(true);
+      setDashboardError(null);
+      const [list, statsPayload] = await Promise.all([
+        adminFetchProblems(),
+        adminFetchStats().catch(() => null),
+      ]);
       setProblems(list);
+      setAdminStats(statsPayload);
       setSelectedProblemId((current) => {
         if (current && list.some((p) => String(p.id) === String(current))) {
           return current;
         }
         return list[0]?.id ? String(list[0].id) : '';
       });
+    } catch (err) {
+      setDashboardError(err.message || 'Không thể tải dữ liệu quản trị');
     } finally {
       setLoadingProblems(false);
+      setLoadingStats(false);
     }
   }, []);
 
   useEffect(() => {
-    loadProblems();
-  }, [loadProblems]);
+    loadDashboardData();
+  }, [loadDashboardData]);
 
   const stats = useMemo(() => {
     const totalTests = problems.reduce((sum, p) => sum + (p.total_test_cases || 0), 0);
-    const totalSubmissions = problems.reduce((sum, p) => sum + (p.submissions_count || 0), 0);
-    return { totalProblems: problems.length, totalTests, totalSubmissions };
-  }, [problems]);
+    const totalStudents =
+      loadingStats || !adminStats ? '—' : (adminStats.summary?.total_students ?? 0);
+    return { totalProblems: problems.length, totalTests, totalStudents };
+  }, [problems, adminStats, loadingStats]);
 
   function handleSelectProblemForTestCases(problemId) {
     setSelectedProblemId(String(problemId));
@@ -49,8 +63,8 @@ export function AdminPage() {
   }
 
   return (
-    <main className="md-container">
-      <div className="md-page-header">
+    <main className="md-container admin-container">
+      <div className="md-page-header admin-page-header">
         <div>
           <div className="md-eyebrow">
             <MdIcon name="admin_panel_settings" size={16} filled />
@@ -72,11 +86,34 @@ export function AdminPage() {
             <div className="admin-kpi-value admin-kpi-value-primary">{stats.totalTests}</div>
           </div>
           <div className="admin-kpi-card">
-            <div className="admin-kpi-label">Lượt nộp</div>
-            <div className="admin-kpi-value admin-kpi-value-ac">{stats.totalSubmissions}</div>
+            <div className="admin-kpi-label">Sinh viên</div>
+            <div className="admin-kpi-value admin-kpi-value-ac">{stats.totalStudents}</div>
           </div>
         </div>
       </div>
+
+      {dashboardError && (
+        <div className="md-alert md-alert-error md-alert-with-action" style={{ marginBottom: 14 }}>
+          <div className="md-alert-main">
+            <MdIcon name="error" size={20} filled />
+            <div>
+              <p style={{ fontWeight: 600 }}>Không thể tải dữ liệu quản trị</p>
+              <p style={{ marginTop: 2, fontWeight: 400 }}>{dashboardError}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={loadDashboardData}
+            disabled={loadingProblems}
+            className="md-btn md-btn-outlined-neutral md-btn-sm"
+          >
+            <MdIcon name="refresh" size={16} />
+            <span>Thử lại</span>
+          </button>
+        </div>
+      )}
+
+      <AdminStatsPanel stats={adminStats} loading={loadingStats} />
 
       <div className="admin-tabs-wrap">
         <div className="md-tabs md-tabs-surface" role="tablist">
@@ -103,7 +140,7 @@ export function AdminPage() {
         <AdminProblemsTab
           problems={problems}
           loading={loadingProblems}
-          onRefresh={loadProblems}
+          onRefresh={loadDashboardData}
           onSelectForTestCases={handleSelectProblemForTestCases}
         />
       )}
@@ -113,7 +150,7 @@ export function AdminPage() {
           problems={problems}
           selectedProblemId={selectedProblemId}
           onSelectProblemId={setSelectedProblemId}
-          onProblemsChanged={loadProblems}
+          onProblemsChanged={loadDashboardData}
         />
       )}
 
@@ -121,3 +158,5 @@ export function AdminPage() {
     </main>
   );
 }
+
+export default AdminPage;

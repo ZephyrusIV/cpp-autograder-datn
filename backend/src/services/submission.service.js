@@ -3,11 +3,52 @@ import { env } from '../config/env.js';
 import { runTestCaseOnJudge0 } from './judge0.service.js';
 
 const VERDICT_PRIORITY = ['CE', 'IE', 'TLE', 'RE', 'WA', 'AC'];
+const SAMPLE_TEXT_MAX_LEN = 2000;
 
 function createHttpError(statusCode, message) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+function truncateSampleText(value, maxLen = SAMPLE_TEXT_MAX_LEN) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const str = String(value);
+  if (str.length <= maxLen) {
+    return str;
+  }
+  return `${str.slice(0, maxLen)}\n... (đã cắt gọn, tổng ${str.length} ký tự)`;
+}
+
+function sanitizeTestCaseResult(tc) {
+  const isSample = tc?.is_sample === true;
+  const base = {
+    test_case_id: tc.test_case_id,
+    order_index: tc.order_index,
+    is_sample: isSample,
+    token: tc.token ?? null,
+    status: tc.status,
+    judge0_status_id: tc.judge0_status_id ?? null,
+    judge0_status_description: tc.judge0_status_description ?? null,
+    time: tc.time ?? null,
+    memory: tc.memory ?? null,
+    compile_output: tc.compile_output ?? null,
+    message: tc.message ?? null,
+  };
+
+  if (isSample) {
+    return {
+      ...base,
+      input: truncateSampleText(tc.input),
+      expected_output: truncateSampleText(tc.expected_output),
+      actual_output: truncateSampleText(tc.actual_output !== undefined ? tc.actual_output : tc.stdout),
+      stderr: truncateSampleText(tc.stderr),
+    };
+  }
+
+  return base;
 }
 
 function aggregateVerdict(results) {
@@ -21,7 +62,8 @@ function aggregateVerdict(results) {
 }
 
 function formatSubmissionRow(row) {
-  const testCaseResults = Array.isArray(row.test_case_results) ? row.test_case_results : [];
+  const rawResults = Array.isArray(row.test_case_results) ? row.test_case_results : [];
+  const testCaseResults = rawResults.map(sanitizeTestCaseResult);
   const passedCount = testCaseResults.filter((tc) => tc.status === 'AC').length;
 
   return {
@@ -96,12 +138,20 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
         memoryLimit: problem.memory_limit,
       });
 
-      return {
+      const isSample = Boolean(tc.is_sample);
+      return sanitizeTestCaseResult({
         test_case_id: tc.id,
         order_index: tc.order_index,
-        is_sample: Boolean(tc.is_sample),
+        is_sample: isSample,
         ...result,
-      };
+        ...(isSample
+          ? {
+              input: tc.input,
+              expected_output: tc.expected_output,
+              actual_output: result.stdout,
+            }
+          : {}),
+      });
     };
 
     const [firstTestCase, ...remainingTestCases] = testCases;
@@ -109,21 +159,29 @@ export async function createAndGradeSubmission({ problemId, sourceCode, language
 
     let rawResults;
     if (firstResult.status === 'CE') {
-      const skippedResults = remainingTestCases.map((tc) => ({
-        test_case_id: tc.id,
-        order_index: tc.order_index,
-        is_sample: Boolean(tc.is_sample),
-        token: null,
-        status: 'CE',
-        judge0_status_id: firstResult.judge0_status_id,
-        judge0_status_description: firstResult.judge0_status_description,
-        time: null,
-        memory: null,
-        stdout: null,
-        stderr: null,
-        compile_output: firstResult.compile_output,
-        message: firstResult.message,
-      }));
+      const skippedResults = remainingTestCases.map((tc) => {
+        const isSample = Boolean(tc.is_sample);
+        return sanitizeTestCaseResult({
+          test_case_id: tc.id,
+          order_index: tc.order_index,
+          is_sample: isSample,
+          token: null,
+          status: 'CE',
+          judge0_status_id: firstResult.judge0_status_id,
+          judge0_status_description: firstResult.judge0_status_description,
+          time: null,
+          memory: null,
+          compile_output: firstResult.compile_output,
+          message: firstResult.message,
+          ...(isSample
+            ? {
+                input: tc.input,
+                expected_output: tc.expected_output,
+                actual_output: null,
+              }
+            : {}),
+        });
+      });
       rawResults = [firstResult, ...skippedResults];
     } else {
       const remainingResults = await Promise.all(

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   adminCreateProblem,
   adminDeleteProblem,
@@ -30,12 +30,21 @@ export function AdminProblemsTab({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [formScrollTick, setFormScrollTick] = useState(0);
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    if (showForm && formScrollTick > 0) {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [showForm, formScrollTick]);
 
   function openCreateForm() {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setFeedback(null);
     setShowForm(true);
+    setFormScrollTick((tick) => tick + 1);
   }
 
   function openEditForm(problem) {
@@ -49,6 +58,7 @@ export function AdminProblemsTab({
     });
     setFeedback(null);
     setShowForm(true);
+    setFormScrollTick((tick) => tick + 1);
   }
 
   function closeForm() {
@@ -140,7 +150,7 @@ export function AdminProblemsTab({
       )}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="admin-form-card">
+        <form ref={formRef} onSubmit={handleSubmit} className="admin-form-card">
           <div className="admin-section-bar" style={{ marginBottom: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 600 }}>
               {editingId ? `Chỉnh sửa bài tập #${editingId}` : 'Tạo bài tập C++ mới'}

@@ -118,7 +118,15 @@ export function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="md-btn md-btn-outlined md-btn-sm">
+              <Link
+                to="/login"
+                state={
+                  location.pathname !== '/login' && location.pathname !== '/register'
+                    ? { from: `${location.pathname}${location.search}` }
+                    : undefined
+                }
+                className="md-btn md-btn-outlined md-btn-sm"
+              >
                 <MdIcon name="login" size={16} />
                 <span>Đăng nhập</span>
               </Link>

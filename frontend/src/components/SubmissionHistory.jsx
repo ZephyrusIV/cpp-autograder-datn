@@ -6,6 +6,7 @@ export function SubmissionHistory({
   submissions = [],
   loading = false,
   selectedId = null,
+  loadingCodeId = null,
   onSelect,
   onLoadCode,
 }) {
@@ -37,6 +38,8 @@ export function SubmissionHistory({
     <div className="history-list">
       {submissions.map((sub) => {
         const isSelected = selectedId === sub.id;
+        const isLoadingThis = loadingCodeId === sub.id;
+
         return (
           <div
             key={sub.id}
@@ -44,6 +47,9 @@ export function SubmissionHistory({
             role="button"
             tabIndex={0}
             onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) {
+                return;
+              }
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 onSelect?.(sub);
@@ -78,17 +84,27 @@ export function SubmissionHistory({
                 </span>
               </div>
 
-              {sub.source_code && onLoadCode && (
+              {onLoadCode && (
                 <button
                   type="button"
+                  disabled={Boolean(loadingCodeId)}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onLoadCode(sub.source_code);
+                    onLoadCode(sub.id);
                   }}
                   className="md-btn md-btn-text md-btn-sm"
                 >
-                  <MdIcon name="code_blocks" size={16} />
-                  <span>Nạp code</span>
+                  {isLoadingThis ? (
+                    <>
+                      <MdIcon name="progress_activity" size={15} className="md-spin" />
+                      <span>Đang nạp...</span>
+                    </>
+                  ) : (
+                    <>
+                      <MdIcon name="code" size={16} />
+                      <span>Nạp code</span>
+                    </>
+                  )}
                 </button>
               )}
             </div>

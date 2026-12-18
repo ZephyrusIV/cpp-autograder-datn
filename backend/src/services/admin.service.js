@@ -331,3 +331,75 @@ export async function adminListSubmissions({ problemId, status, limit } = {}) {
     };
   });
 }
+
+export async function adminGetStats() {
+  const [countsRes, statusRes, problemStatsRes] = await Promise.all([
+    pool.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM problems) AS total_problems,
+        (SELECT COUNT(*)::int FROM users WHERE role = 'student') AS total_students,
+        (SELECT COUNT(*)::int FROM submissions) AS total_submissions,
+        (SELECT COUNT(*)::int FROM submissions WHERE status = 'AC') AS total_ac
+    `),
+    pool.query(`
+      SELECT status, COUNT(*)::int AS count
+      FROM submissions
+      GROUP BY status
+    `),
+    pool.query(`
+      SELECT
+        p.id,
+        p.title,
+        p.difficulty,
+        COUNT(s.id)::int AS total_submissions,
+        COUNT(s.id) FILTER (WHERE s.status = 'AC')::int AS ac_submissions
+      FROM problems p
+      LEFT JOIN submissions s ON s.problem_id = p.id
+      GROUP BY p.id
+      ORDER BY p.id ASC
+    `),
+  ]);
+
+  const counts = countsRes.rows[0];
+  const totalSubmissions = counts.total_submissions ?? 0;
+  const totalAc = counts.total_ac ?? 0;
+
+  const statusDistribution = {
+    AC: 0,
+    WA: 0,
+    TLE: 0,
+    CE: 0,
+    RE: 0,
+    IE: 0,
+  };
+
+  for (const row of statusRes.rows) {
+    if (Object.prototype.hasOwnProperty.call(statusDistribution, row.status)) {
+      statusDistribution[row.status] = row.count;
+    }
+  }
+
+  const problemStats = problemStatsRes.rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    difficulty: row.difficulty,
+    total_submissions: row.total_submissions,
+    ac_submissions: row.ac_submissions,
+    ac_rate:
+      row.total_submissions > 0
+        ? Math.round((row.ac_submissions / row.total_submissions) * 100)
+        : 0,
+  }));
+
+  return {
+    summary: {
+      total_problems: counts.total_problems ?? 0,
+      total_students: counts.total_students ?? 0,
+      total_submissions: totalSubmissions,
+      total_ac: totalAc,
+      ac_rate: totalSubmissions > 0 ? Math.round((totalAc / totalSubmissions) * 100) : 0,
+    },
+    status_distribution: statusDistribution,
+    problem_stats: problemStats,
+  };
+}

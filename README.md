@@ -221,13 +221,18 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | **Submissions** | `POST /api/submissions` | Public / Optional JWT (Rate-limited) | Gửi bài C++ chấm bất đồng bộ qua Judge0 (tối ưu **Fail-fast CE**), lưu DB (`user_id` nếu đã đăng nhập) |
 | **Submissions** | `GET /api/submissions?problem_id=...` | Optional JWT | Lịch sử các lần nộp gần nhất của chính tài khoản đang đăng nhập (`[]` nếu chưa đăng nhập) |
 | **Submissions** | `GET /api/submissions/:id` | Optional JWT | Chi tiết một lần nộp bài (chặn `403` nếu không phải chủ sở hữu hoặc `admin`) |
+| **Admin** | `GET /api/admin/stats` | JWT + `admin` | Thống kê tổng quan (tổng bài tập, sinh viên, lượt nộp, phân bố AC/WA/TLE/CE/RE và tỷ lệ AC theo bài) |
 | **Admin** | `GET/POST /api/admin/problems`, `PUT/DELETE /api/admin/problems/:id` | JWT + `admin` | Quản lý bài tập (xóa an toàn trong transaction) |
-| **Admin** | `GET/POST /api/admin/problems/:id/test-cases`, `DELETE /api/admin/test-cases/:id` | JWT + `admin` | Xem cả test mẫu & ẩn, thêm JSON hoặc upload cặp file `.txt` |
+| **Admin** | `GET/POST /api/admin/problems/:id/test-cases`, `DELETE /api/admin/test-cases/:id` | JWT + `admin` | Xem cả test mẫu & ẩn, thêm JSON hoặc **Upload 1 cặp / hàng loạt file `.txt`** |
 | **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi toàn bộ lượt nộp của sinh viên (lọc theo `problem_id`, `status`, hỗ trợ **Xuất CSV UTF-8 BOM** cho Excel) |
 
-### Tính năng nổi bật (Ưu tiên 5)
+### Tính năng nổi bật (Ưu tiên 5 & Ưu tiên 6)
+- **Sample Test Diff khi WA**: Tự động so sánh 2 cột *"Kết quả mong đợi"* vs *"Chương trình của bạn in ra"* và tô sáng dòng lệch cho test mẫu (`is_sample = true`), đồng thời **bảo mật tuyệt đối** không lộ dữ liệu test ẩn (`is_sample = false`).
+- **Bulk Upload `.txt`**: Chọn nhiều file `.txt` cùng lúc (ví dụ trọn bộ 6 file trong `demo-testcases/palindrome/`), tự động ghép cặp theo tiền tố tên file, chọn `is_sample` từng cặp và tải lên tuần tự.
+- **Thống kê Pure SVG trên `/admin`**: Biểu đồ Donut phân bố `AC`/`WA`/`TLE`/`CE`/`RE` và biểu đồ cột ngang tỷ lệ AC theo từng bài tập bằng Pure SVG + MD3 CSS Tokens (không cài thư viện chart ngoài).
+- **Tiện ích IDE & Code-splitting**: Thanh kéo **Resizable Split-Pane** (`28%–62%`, lưu `localStorage`, nhấp đúp đặt lại), phím tắt Monaco Editor **`Ctrl + Enter`** (Chạy thử) & **`Ctrl + Shift + Enter`** (Nộp bài), nút **Nạp code** từ Lịch sử nộp bài (`GET /api/submissions/:id`), và tách chunk theo route bằng `React.lazy` + `Suspense`.
 - **Chạy thử (`POST /api/run`)**: Cho phép sinh viên tự nhập `stdin` và kiểm tra `stdout`/`stderr`/lỗi biên dịch GCC ngay dưới Monaco Editor mà không ảnh hưởng lịch sử nộp bài.
-- **Fail-fast Compilation Error**: Khi nộp bài, hệ thống chấm test đầu tiên trước; nếu gặp `CE` thì dừng ngay không gửi các test còn lại sang Judge0, giúp trả lỗi biên dịch nhanh hơn nhiều lần.
+- **Fail-fast Compilation Error**: Khi nộp bài, hệ thống chấm test đầu tiên trước; nếu gặp `CE` thì dừng ngay không gửi các test còn lại sang Judge0.
 - **Đánh dấu "Đã giải" & Chip tiến độ**: Hiển thị biểu tượng `check_circle` / `pending` và chip `"Đã giải X / Y bài"` theo từng tài khoản.
 - **Bảo vệ Rate Limiting (`express-rate-limit`)**: Chống spam đăng nhập/đăng ký (`15 req / 15 phút`) và nộp/chạy bài (`30 req / phút`), trả HTTP `429` kèm thông báo tiếng Việt.
 - **Xuất bảng điểm CSV**: Xuất đúng danh sách đang lọc ở `/admin` với UTF-8 BOM (`\uFEFF`) và tách riêng 2 cột `Test đạt`, `Tổng test` tương thích chuẩn Microsoft Excel.

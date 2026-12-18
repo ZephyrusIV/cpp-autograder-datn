@@ -1,14 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MdIcon } from './MdIcon.jsx';
 
 export function SampleTestTable({ samples = [] }) {
   const [copiedId, setCopiedId] = useState(null);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   async function handleCopy(sample) {
     try {
-      await navigator.clipboard.writeText(sample.input);
+      await navigator.clipboard.writeText(sample.input ?? '');
       setCopiedId(sample.id);
-      setTimeout(() => setCopiedId(null), 1500);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedId(null);
+        copyTimerRef.current = null;
+      }, 1500);
     } catch {
       // Clipboard API may be blocked in non-HTTPS environments
     }
@@ -39,11 +54,11 @@ export function SampleTestTable({ samples = [] }) {
             <div className="sample-io-grid">
               <div className="sample-io-col">
                 <div className="sample-io-heading">Input</div>
-                <pre className="code-block-tonal">{sample.input.trimEnd()}</pre>
+                <pre className="code-block-tonal">{(sample.input ?? '').trimEnd()}</pre>
               </div>
               <div className="sample-io-col">
                 <div className="sample-io-heading">Output</div>
-                <pre className="code-block-tonal">{sample.expected_output.trimEnd()}</pre>
+                <pre className="code-block-tonal">{(sample.expected_output ?? '').trimEnd()}</pre>
               </div>
             </div>
           </div>
