@@ -207,3 +207,64 @@ export async function adminFetchSubmissions({
 export async function adminFetchStats() {
   return request('/api/admin/stats');
 }
+
+export async function adminFetchGradebook({ q = '' } = {}) {
+  const params = new URLSearchParams();
+  if (q && q.trim()) {
+    params.set('q', q.trim());
+  }
+  const queryString = params.toString();
+  return request(`/api/admin/gradebook${queryString ? `?${queryString}` : ''}`);
+}
+
+export async function adminDownloadSubmissionsCsv({ problemId = '', status = '' } = {}) {
+  const token = getAuthToken();
+  const params = new URLSearchParams();
+  if (problemId) params.set('problem_id', String(problemId));
+  if (status) params.set('status', String(status));
+
+  const queryString = params.toString();
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/submissions/export${queryString ? `?${queryString}` : ''}`,
+    {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }
+  );
+
+  if (!response.ok) {
+    let message = `Xuất CSV thất bại (${response.status})`;
+    try {
+      const payload = await response.json();
+      if (payload?.error) {
+        message = payload.error;
+      }
+    } catch {
+      // Ignore JSON parse errors on non-JSON responses
+    }
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="([^"]+)"/i);
+
+  let filename = match?.[1];
+  if (!filename) {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+    filename = `bang-diem-submissions-${stamp}.csv`;
+  }
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

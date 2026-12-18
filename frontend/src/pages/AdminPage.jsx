@@ -3,6 +3,7 @@ import { adminFetchProblems, adminFetchStats } from '../api/client.js';
 import { AdminProblemsTab } from '../components/admin/AdminProblemsTab.jsx';
 import { AdminTestCasesTab } from '../components/admin/AdminTestCasesTab.jsx';
 import { AdminSubmissionsTab } from '../components/admin/AdminSubmissionsTab.jsx';
+import { AdminGradebookTab } from '../components/admin/AdminGradebookTab.jsx';
 import { AdminStatsPanel } from '../components/admin/AdminStatsPanel.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
 
@@ -10,6 +11,7 @@ const TABS = [
   { id: 'problems', label: 'Quản lý bài tập', icon: 'menu_book' },
   { id: 'test-cases', label: 'Quản lý Test case', icon: 'science' },
   { id: 'submissions', label: 'Theo dõi bài nộp', icon: 'assignment' },
+  { id: 'gradebook', label: 'Bảng điểm sinh viên', icon: 'school' },
 ];
 
 export function AdminPage() {
@@ -155,6 +157,8 @@ export function AdminPage() {
       )}
 
       {activeTab === 'submissions' && <AdminSubmissionsTab problems={problems} />}
+
+      {activeTab === 'gradebook' && <AdminGradebookTab />}
     </main>
   );
 }

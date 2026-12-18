@@ -344,6 +344,240 @@ body.is-resizing-row {
   color: var(--md-sys-color-on-surface);
 }
 
+/* Markdown + KaTeX Prose (MD3 Light & Dark Mode) */
+.md-prose {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--md-sys-color-on-surface);
+  word-break: break-word;
+}
+
+.md-prose > *:first-child {
+  margin-top: 0;
+}
+
+.md-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+.md-prose h1,
+.md-prose h2,
+.md-prose h3,
+.md-prose h4 {
+  margin: 16px 0 8px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--md-sys-color-on-surface);
+}
+
+.md-prose h1 {
+  font-size: 18px;
+}
+
+.md-prose h2 {
+  font-size: 16px;
+}
+
+.md-prose h3 {
+  font-size: 14.5px;
+  color: var(--md-sys-color-primary);
+}
+
+.md-prose p {
+  margin: 8px 0;
+}
+
+.md-prose ul,
+.md-prose ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.md-prose li + li {
+  margin-top: 4px;
+}
+
+.md-prose strong {
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.md-prose a {
+  color: var(--md-sys-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-prose blockquote {
+  margin: 10px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--md-sys-color-primary);
+  border-radius: 0 var(--md-sys-shape-corner-small) var(--md-sys-shape-corner-small) 0;
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-prose code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 0.88em;
+}
+
+.md-prose pre {
+  margin: 10px 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-code-surface);
+  color: var(--md-sys-color-on-code-surface);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.md-prose pre code {
+  padding: 0;
+  background-color: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.md-prose-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 10px 0;
+  border: 1px solid var(--md-sys-color-surface-container-highest);
+  border-radius: var(--md-sys-shape-corner-small);
+}
+
+.md-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.md-prose th,
+.md-prose td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--md-sys-color-surface-container-high);
+}
+
+.md-prose th {
+  font-weight: 600;
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.md-prose tr:last-child td {
+  border-bottom: none;
+}
+
+.md-prose .katex {
+  font-size: 1.04em;
+  color: var(--md-sys-color-on-surface);
+}
+
+.md-prose .katex-display {
+  margin: 10px 0;
+  padding: 6px 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+
+.md-prose-empty {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Admin Problem Description Markdown Live Preview */
+.admin-desc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.admin-markdown-hint {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.admin-markdown-hint code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background-color: var(--md-sys-color-surface-container-high);
+  font-family: var(--md-sys-typescale-font-mono);
+  font-size: 11px;
+}
+
+.admin-markdown-preview {
+  min-height: 152px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+/* Admin Gradebook Tab */
+.gradebook-search-bar {
+  flex: 1;
+  min-width: 260px;
+  max-width: 440px;
+}
+
+.gradebook-progress-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+}
+
+.gradebook-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--md-sys-color-on-surface);
+}
+
+.gradebook-score-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 4px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gradebook-score-high {
+  background-color: var(--md-sys-color-ac-container);
+  color: var(--md-sys-color-on-ac-container);
+}
+
+.gradebook-score-mid {
+  background-color: var(--md-sys-color-tle-container);
+  color: var(--md-sys-color-on-tle-container);
+}
+
+.gradebook-score-low {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 /* Sample Test Cards */
 .sample-list {
   display: flex;

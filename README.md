@@ -60,7 +60,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | **Judger & Database** | `/judge0` | Docker Compose, Judge0 CE `1.13.1`, Redis `7.2.4`, PostgreSQL `16.2` (nội bộ, cách ly), App PostgreSQL `16-alpine` | Judge0: `2358` · App DB: `5432` |
 | **Backend API** | `/backend` | Node.js (ESM), Express, `pg`, `bcryptjs`, `jsonwebtoken`, `multer`, `cors`, `helmet`, `compression`, `express-rate-limit` | `3000` |
-| **Frontend Web UI** | `/frontend` | Vite, React, Pure CSS Material Design 3 (Light & Dark Mode `#0B57D0`), Material Symbols Rounded, `@monaco-editor/react`, `react-router-dom` | `5173` |
+| **Frontend Web UI** | `/frontend` | Vite, React, Pure CSS Material Design 3 (Light & Dark Mode `#0B57D0`), Material Symbols Rounded, `@monaco-editor/react`, `react-markdown` + `KaTeX`, `react-router-dom` | `5173` |
 
 ---
 
@@ -73,8 +73,8 @@ cpp-autograder-datn/
 │   ├── judge0.conf.example
 │   └── .env.example
 ├── backend/                    # REST API, migration/seed SQL và script kiểm thử
-│   ├── sql/                    # 001_init.sql, 002_seed.sql (10 bài C++), 003_auth_users.sql, 004_perf_indexes.sql
-│   ├── src/                    # config, db, middleware, routes, services, utils (Concurrency Queue)
+│   ├── sql/                    # 001_init.sql .. 005_markdown_descriptions.sql (10 bài C++ Markdown/LaTeX)
+│   ├── src/                    # config, db, middleware, routes, services, utils (Concurrency Queue, CSV)
 │   ├── scripts/                # test-grader.js, verify-seed-problems.js, benchmark-grader.js
 │   └── .env.example
 ├── frontend/                   # Giao diện sinh viên & phân hệ quản trị giảng viên (MD3 Pure CSS)
@@ -261,15 +261,18 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 | **Submissions** | `GET /api/submissions?problem_id=...` | Optional JWT | Lịch sử các lần nộp gần nhất của chính tài khoản đang đăng nhập (`[]` nếu chưa đăng nhập) |
 | **Submissions** | `GET /api/submissions/:id` | Optional JWT | Chi tiết một lần nộp bài (chặn `403` nếu không phải chủ sở hữu hoặc `admin`) |
 | **Admin** | `GET /api/admin/stats` | JWT + `admin` | Thống kê tổng quan (tổng bài tập, sinh viên, lượt nộp, phân bố AC/WA/TLE/CE/RE và tỷ lệ AC theo bài) |
+| **Admin** | `GET /api/admin/gradebook` | JWT + `admin` | Bảng điểm & tiến độ toàn bộ sinh viên (`?q=...`), điểm thang 10, số bài đã giải/đang thử, tỷ lệ AC |
 | **Admin** | `GET/POST /api/admin/problems`, `PUT/DELETE /api/admin/problems/:id` | JWT + `admin` | Quản lý bài tập (xóa an toàn trong transaction) |
 | **Admin** | `GET/POST /api/admin/problems/:id/test-cases`, `DELETE /api/admin/test-cases/:id` | JWT + `admin` | Xem cả test mẫu & ẩn, thêm JSON hoặc **Upload 1 cặp / hàng loạt file `.txt`** |
-| **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi bài nộp của sinh viên có **phân trang (`page`, `limit`)**, lọc theo `problem_id`, `status`, hỗ trợ **Xuất CSV UTF-8 BOM** cho Excel |
+| **Admin** | `GET /api/admin/submissions` | JWT + `admin` | Theo dõi bài nộp của sinh viên có **phân trang (`page`, `limit`)**, lọc theo `problem_id`, `status` |
+| **Admin** | `GET /api/admin/submissions/export` | JWT + `admin` | **Xuất CSV trọn bộ** theo bộ lọc `problem_id`/`status` (UTF-8 BOM, chống CSV Formula Injection, tối đa 10.000 dòng) |
 
 ---
 
 ## 9. Tính năng nổi bật
 
 ### Trải nghiệm Sinh viên & IDE
+- **Đề bài Markdown & Công thức toán KaTeX**: Hiển thị sắc nét định dạng Markdown GFM (heading, bảng, code block `JetBrains Mono`) và công thức LaTeX (`$inline$`, `$$display$$`) trên cả Light & Dark Mode, an toàn XSS tuyệt đối (không `rehype-raw`) và tự nạp theo lazy chunk.
 - **Phím tắt toàn trang làm bài**: `Ctrl + Enter` (Chạy thử) và `Ctrl + Shift + Enter` (Nộp bài) hoạt động trên toàn trang làm bài (kể cả khi con trỏ đang focus trong ô `stdin`), tự động tạm dừng khi hộp thoại xác nhận đang mở.
 - **Bố cục IDE Split-Pane linh hoạt**: **Resizable Split-Pane ngang** (`28%–62%`) kết hợp **thanh kéo dọc chỉnh chiều cao khung Console** (gộp 2 tab *Chạy thử* / *Kết quả chấm*, thu gọn/mở rộng được, lưu `localStorage`, nhấp đúp đặt lại mặc định).
 - **Hộp thoại xác nhận đặt lại code mẫu**: Mở hộp thoại MD3 xác nhận khi bấm *Đặt lại code mẫu* lúc mã nguồn đã thay đổi, tránh bấm nhầm mất bài đang làm.
@@ -278,10 +281,11 @@ Thư mục `demo-testcases/palindrome/` chuẩn bị sẵn bài **"Kiểm tra ch
 - **Đánh dấu "Đã giải" & MD3 Dark Mode**: Hiển thị trạng thái `Đã giải` / `Đã thử`, chip tiến độ `"Đã giải X / Y bài"` theo tài khoản và nút chuyển Sáng/Tối (`cpp_autograder_theme`, nạp sớm trong `<head>` không nháy trắng).
 
 ### Tiện ích Giảng viên (`/admin`)
+- **Soạn thảo Markdown/LaTeX có Xem trước trực tiếp**: Chuyển đổi nhanh *Soạn thảo / Xem trước* bằng KaTeX ngay trong form thêm/sửa bài tập (an toàn không crash khi gõ dở cú pháp toán).
+- **Bảng điểm & Tiến độ Sinh viên (`Bảng điểm sinh viên`)**: Tổng hợp toàn bộ sinh viên (`LEFT JOIN` không bỏ sót sinh viên chưa nộp), thanh tiến độ giải bài, điểm thang 10, tỷ lệ AC, tìm kiếm có debounce và xuất bảng điểm CSV.
 - **Bulk Upload `.txt`**: Chọn nhiều file `.txt` cùng lúc, tự động ghép cặp theo tiền tố tên file, cảnh báo file lẻ chưa ghép được, tùy chọn `is_sample` riêng từng cặp và tải lên tuần tự (kèm chế độ *1 cặp `.txt`* và *Nhập tay*).
-- **Phân trang bảng Theo dõi bài nộp**: Hỗ trợ `page` và `limit` từ Backend (`GET /api/admin/submissions`), thanh điều hướng MD3 hiển thị phạm vi bản ghi, tự về trang 1 khi đổi bộ lọc.
+- **Phân trang & Xuất CSV trọn bộ theo bộ lọc**: Hỗ trợ `page`/`limit` trên bảng Theo dõi bài nộp và nút *Xuất CSV* gọi `GET /api/admin/submissions/export` tải toàn bộ bản ghi khớp bộ lọc (UTF-8 BOM `\uFEFF`, tách riêng 2 cột `Test đạt` / `Tổng test`, chống **CSV Formula Injection**).
 - **Hộp thoại MD3 xác nhận thao tác xóa**: Xác nhận an toàn trước khi xóa bài tập hoặc xóa test case (hiển thị rõ STT và phân loại Mẫu/Ẩn).
-- **Xuất bảng điểm CSV**: Xuất đúng danh sách bài nộp đang lọc với UTF-8 BOM (`\uFEFF`) và tách riêng 2 cột `Test đạt`, `Tổng test` tương thích chuẩn Microsoft Excel.
 - **Thống kê tổng quan**: Biểu đồ Donut phân bố `AC`/`WA`/`TLE`/`CE`/`RE` (và `IE` nếu có) bằng **Pure SVG** kết hợp **thanh tiến độ tỷ lệ AC theo bài tập thuần CSS** (không cài thư viện biểu đồ ngoài).
 
 ### Hiệu năng & Bảo mật

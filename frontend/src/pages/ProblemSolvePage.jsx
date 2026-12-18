@@ -13,6 +13,7 @@ import { DifficultyBadge, VerdictBadge } from '../components/StatusBadge.jsx';
 import { SampleTestTable } from '../components/SampleTestTable.jsx';
 import { SubmissionHistory } from '../components/SubmissionHistory.jsx';
 import { SubmissionResultPanel } from '../components/SubmissionResultPanel.jsx';
+import { MarkdownRenderer } from '../components/MarkdownRenderer.jsx';
 import { MdDialog } from '../components/MdDialog.jsx';
 import { MdIcon } from '../components/MdIcon.jsx';
 import { formatExecutionTime, formatMemoryLimit, formatMemoryUsage } from '../utils/format.js';
@@ -576,7 +577,7 @@ export function ProblemSolvePage() {
                   <div className="solve-section-header">
                     <h2 className="solve-section-title">Mô tả bài toán</h2>
                   </div>
-                  <div className="solve-description">{problem.description}</div>
+                  <MarkdownRenderer content={problem.description} />
                 </div>
 
                 <div className="solve-section">

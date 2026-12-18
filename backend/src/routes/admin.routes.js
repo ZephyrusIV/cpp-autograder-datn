@@ -6,6 +6,8 @@ import {
   adminCreateTestCase,
   adminDeleteProblem,
   adminDeleteTestCase,
+  adminExportSubmissionsCsv,
+  adminGetGradebook,
   adminGetStats,
   adminListProblems,
   adminListSubmissions,
@@ -50,6 +52,35 @@ router.get('/stats', async (_req, res, next) => {
   try {
     const stats = await adminGetStats();
     res.json(stats);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/gradebook', async (req, res, next) => {
+  try {
+    const gradebook = await adminGetGradebook({ q: req.query.q });
+    res.json(gradebook);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/submissions/export', async (req, res, next) => {
+  try {
+    const { csv } = await adminExportSubmissionsCsv({
+      problemId: req.query.problem_id,
+      status: req.query.status,
+    });
+
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const filename = `bang-diem-submissions-${stamp}.csv`;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(csv);
   } catch (error) {
     next(error);
   }

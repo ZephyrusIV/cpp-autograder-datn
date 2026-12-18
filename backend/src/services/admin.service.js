@@ -1,7 +1,9 @@
 import { pool } from '../db/pool.js';
+import { buildAdminSubmissionsCsv } from '../utils/csv.js';
 
 const ALLOWED_DIFFICULTIES = new Set(['Easy', 'Medium', 'Hard']);
 const ALLOWED_STATUSES = new Set(['AC', 'WA', 'TLE', 'CE', 'RE', 'IE', 'JUDGING', 'PENDING']);
+const EXPORT_MAX_ROWS = 10000;
 
 function createHttpError(statusCode, message) {
   const error = new Error(message);
@@ -254,7 +256,7 @@ export async function adminDeleteTestCase(testCaseIdRaw) {
   return result.rowCount > 0;
 }
 
-export async function adminListSubmissions({ problemId, status, page, limit } = {}) {
+function buildSubmissionFilters({ problemId, status } = {}) {
   const conditions = [];
   const filterParams = [];
 
@@ -273,6 +275,38 @@ export async function adminListSubmissions({ problemId, status, page, limit } = 
     conditions.push(`s.status = $${filterParams.length}`);
   }
 
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  return { whereClause, filterParams };
+}
+
+function formatAdminSubmissionRow(row) {
+  const testCaseResults = Array.isArray(row.test_case_results) ? row.test_case_results : [];
+  const passedCount = testCaseResults.filter((tc) => tc.status === 'AC').length;
+
+  return {
+    id: row.id,
+    problem_id: row.problem_id,
+    problem_title: row.problem_title,
+    user_id: row.user_id ?? null,
+    username: row.username ?? null,
+    student_name: row.full_name || 'Khách (ẩn danh)',
+    language_id: row.language_id,
+    status: row.status,
+    execution_time: row.execution_time !== null ? Number(row.execution_time) : null,
+    memory_used: row.memory_used !== null ? Number(row.memory_used) : null,
+    compile_output: row.compile_output,
+    source_code: row.source_code,
+    passed_test_cases: passedCount,
+    total_test_cases: testCaseResults.length,
+    test_case_results: testCaseResults,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+export async function adminListSubmissions({ problemId, status, page, limit } = {}) {
+  const { whereClause, filterParams } = buildSubmissionFilters({ problemId, status });
+
   const parsedLimit = limit !== undefined && limit !== '' ? Number(limit) : 20;
   const safeLimit = Number.isInteger(parsedLimit)
     ? Math.min(Math.max(parsedLimit, 1), 100)
@@ -281,7 +315,6 @@ export async function adminListSubmissions({ problemId, status, page, limit } = 
   const parsedPage = page !== undefined && page !== '' ? Number(page) : 1;
   const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   const countResult = await pool.query(
     `SELECT COUNT(*)::int AS total
      FROM submissions s
@@ -324,30 +357,7 @@ export async function adminListSubmissions({ problemId, status, page, limit } = 
   `;
 
   const result = await pool.query(query, queryParams);
-  const submissions = result.rows.map((row) => {
-    const testCaseResults = Array.isArray(row.test_case_results) ? row.test_case_results : [];
-    const passedCount = testCaseResults.filter((tc) => tc.status === 'AC').length;
-
-    return {
-      id: row.id,
-      problem_id: row.problem_id,
-      problem_title: row.problem_title,
-      user_id: row.user_id ?? null,
-      username: row.username ?? null,
-      student_name: row.full_name || 'Khách (ẩn danh)',
-      language_id: row.language_id,
-      status: row.status,
-      execution_time: row.execution_time !== null ? Number(row.execution_time) : null,
-      memory_used: row.memory_used !== null ? Number(row.memory_used) : null,
-      compile_output: row.compile_output,
-      source_code: row.source_code,
-      passed_test_cases: passedCount,
-      total_test_cases: testCaseResults.length,
-      test_case_results: testCaseResults,
-      created_at: row.created_at,
-      updated_at: row.updated_at,
-    };
-  });
+  const submissions = result.rows.map(formatAdminSubmissionRow);
 
   return {
     submissions,
@@ -357,6 +367,151 @@ export async function adminListSubmissions({ problemId, status, page, limit } = 
       total,
       total_pages: totalPages,
     },
+  };
+}
+
+export async function adminExportSubmissionsCsv({ problemId, status } = {}) {
+  const { whereClause, filterParams } = buildSubmissionFilters({ problemId, status });
+  const queryParams = [...filterParams, EXPORT_MAX_ROWS];
+  const limitParamIndex = filterParams.length + 1;
+
+  const query = `
+    SELECT
+      s.id,
+      s.problem_id,
+      p.title AS problem_title,
+      s.user_id,
+      u.username,
+      u.full_name,
+      s.language_id,
+      s.status,
+      s.execution_time,
+      s.memory_used,
+      s.test_case_results,
+      s.created_at
+    FROM submissions s
+    INNER JOIN problems p ON p.id = s.problem_id
+    LEFT JOIN users u ON u.id = s.user_id
+    ${whereClause}
+    ORDER BY s.created_at DESC, s.id DESC
+    LIMIT $${limitParamIndex}
+  `;
+
+  const result = await pool.query(query, queryParams);
+  const formattedRows = result.rows.map(formatAdminSubmissionRow);
+  return {
+    csv: buildAdminSubmissionsCsv(formattedRows),
+    count: formattedRows.length,
+  };
+}
+
+function escapeLikePattern(value) {
+  return String(value).replace(/[\\%_]/g, '\\$&');
+}
+
+export async function adminGetGradebook({ q } = {}) {
+  const trimmedSearch = typeof q === 'string' ? q.trim() : '';
+  const searchPattern = trimmedSearch ? `%${escapeLikePattern(trimmedSearch)}%` : null;
+
+  const [problemsRes, studentsRes] = await Promise.all([
+    pool.query('SELECT id, title, difficulty FROM problems ORDER BY id ASC'),
+    pool.query(
+      `WITH student_problem_status AS (
+         SELECT
+           s.user_id,
+           s.problem_id,
+           BOOL_OR(s.status = 'AC') AS is_solved
+         FROM submissions s
+         WHERE s.user_id IS NOT NULL
+         GROUP BY s.user_id, s.problem_id
+       ),
+       student_problem_agg AS (
+         SELECT
+           user_id,
+           COUNT(*) FILTER (WHERE is_solved)::int AS solved_count,
+           COUNT(*) FILTER (WHERE NOT is_solved)::int AS attempted_count,
+           COALESCE(
+             ARRAY_AGG(problem_id ORDER BY problem_id ASC) FILTER (WHERE is_solved),
+             ARRAY[]::int[]
+           ) AS solved_problem_ids
+         FROM student_problem_status
+         GROUP BY user_id
+       ),
+       student_sub_agg AS (
+         SELECT
+           user_id,
+           COUNT(*)::int AS total_submissions,
+           COUNT(*) FILTER (WHERE status = 'AC')::int AS ac_submissions,
+           MAX(created_at) AS last_submitted_at
+         FROM submissions
+         WHERE user_id IS NOT NULL
+         GROUP BY user_id
+       )
+       SELECT
+         u.id,
+         u.username,
+         u.full_name,
+         u.created_at,
+         COALESCE(pa.solved_count, 0)::int AS solved_count,
+         COALESCE(pa.attempted_count, 0)::int AS attempted_count,
+         COALESCE(pa.solved_problem_ids, ARRAY[]::int[]) AS solved_problem_ids,
+         COALESCE(sa.total_submissions, 0)::int AS total_submissions,
+         COALESCE(sa.ac_submissions, 0)::int AS ac_submissions,
+         sa.last_submitted_at
+       FROM users u
+       LEFT JOIN student_problem_agg pa ON pa.user_id = u.id
+       LEFT JOIN student_sub_agg sa ON sa.user_id = u.id
+       WHERE u.role = 'student'
+         AND (
+           $1::text IS NULL
+           OR u.full_name ILIKE $1 ESCAPE '\\'
+           OR u.username ILIKE $1 ESCAPE '\\'
+         )
+       ORDER BY
+         COALESCE(pa.solved_count, 0) DESC,
+         CASE
+           WHEN COALESCE(sa.total_submissions, 0) > 0
+             THEN (COALESCE(sa.ac_submissions, 0)::numeric / sa.total_submissions)
+           ELSE 0
+         END DESC,
+         u.username ASC`,
+      [searchPattern]
+    ),
+  ]);
+
+  const problems = problemsRes.rows;
+  const totalProblems = problems.length;
+
+  const students = studentsRes.rows.map((row) => {
+    const solvedCount = Number(row.solved_count) || 0;
+    const attemptedCount = Number(row.attempted_count) || 0;
+    const totalSubmissions = Number(row.total_submissions) || 0;
+    const acSubmissions = Number(row.ac_submissions) || 0;
+    const acRate =
+      totalSubmissions > 0 ? Math.round((acSubmissions / totalSubmissions) * 100) : 0;
+    const score10 =
+      totalProblems > 0 ? Number(((solvedCount / totalProblems) * 10).toFixed(2)) : 0;
+
+    return {
+      id: row.id,
+      username: row.username,
+      full_name: row.full_name,
+      created_at: row.created_at,
+      solved_count: solvedCount,
+      attempted_count: attemptedCount,
+      total_submissions: totalSubmissions,
+      ac_submissions: acSubmissions,
+      ac_rate: acRate,
+      score_10: score10,
+      last_submitted_at: row.last_submitted_at ?? null,
+      solved_problem_ids: Array.isArray(row.solved_problem_ids) ? row.solved_problem_ids : [],
+    };
+  });
+
+  return {
+    total_problems: totalProblems,
+    problems,
+    students,
   };
 }
 

@@ -5,6 +5,7 @@ import {
   adminUpdateProblem,
 } from '../../api/client.js';
 import { DifficultyBadge } from '../StatusBadge.jsx';
+import { MarkdownRenderer } from '../MarkdownRenderer.jsx';
 import { MdIcon } from '../MdIcon.jsx';
 import { MdDialog } from '../MdDialog.jsx';
 import { formatMemoryLimit } from '../../utils/format.js';
@@ -26,6 +27,7 @@ export function AdminProblemsTab({
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [descriptionTab, setDescriptionTab] = useState('edit');
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -42,6 +44,7 @@ export function AdminProblemsTab({
   function openCreateForm() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setDescriptionTab('edit');
     setFeedback(null);
     setShowForm(true);
     setFormScrollTick((tick) => tick + 1);
@@ -56,6 +59,7 @@ export function AdminProblemsTab({
       time_limit: String(problem.time_limit ?? 1.0),
       memory_limit: String(problem.memory_limit ?? 128000),
     });
+    setDescriptionTab('edit');
     setFeedback(null);
     setShowForm(true);
     setFormScrollTick((tick) => tick + 1);
@@ -64,6 +68,7 @@ export function AdminProblemsTab({
   function closeForm() {
     setShowForm(false);
     setEditingId(null);
+    setDescriptionTab('edit');
     setForm(EMPTY_FORM);
   }
 
@@ -237,19 +242,56 @@ export function AdminProblemsTab({
             </div>
 
             <div className="md-field admin-span-4">
-              <label htmlFor="admin-problem-description" className="md-field-label">
-                Mô tả đề bài (Input / Output / Giới hạn)
-              </label>
-              <textarea
-                id="admin-problem-description"
-                name="description"
-                rows={5}
-                required
-                value={form.description}
-                onChange={(event) => setForm({ ...form, description: event.target.value })}
-                placeholder="Nhập nội dung mô tả bài toán..."
-                className="md-textarea"
-              />
+              <div className="admin-desc-toolbar">
+                <div>
+                  <label htmlFor="admin-problem-description" className="md-field-label">
+                    Mô tả đề bài (Hỗ trợ Markdown &amp; công thức toán LaTeX)
+                  </label>
+                  <p className="admin-markdown-hint">
+                    Cú pháp: <code>**đậm**</code>, <code>`code`</code>, <code>$O(N \log N)$</code>,{' '}
+                    <code>$$...$$</code>
+                  </p>
+                </div>
+
+                <div className="md-segmented" role="group" aria-label="Chế độ soạn thảo mô tả">
+                  <button
+                    type="button"
+                    onClick={() => setDescriptionTab('edit')}
+                    className={`md-segmented-btn ${descriptionTab === 'edit' ? 'is-active' : ''}`}
+                  >
+                    <MdIcon name="edit_note" size={16} />
+                    <span>Soạn thảo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDescriptionTab('preview')}
+                    className={`md-segmented-btn ${descriptionTab === 'preview' ? 'is-active' : ''}`}
+                  >
+                    <MdIcon name="visibility" size={16} />
+                    <span>Xem trước</span>
+                  </button>
+                </div>
+              </div>
+
+              {descriptionTab === 'edit' ? (
+                <textarea
+                  id="admin-problem-description"
+                  name="description"
+                  rows={6}
+                  required
+                  value={form.description}
+                  onChange={(event) => setForm({ ...form, description: event.target.value })}
+                  placeholder="Nhập mô tả bài toán bằng Markdown và công thức LaTeX..."
+                  className="md-textarea md-mono"
+                />
+              ) : (
+                <div className="admin-markdown-preview">
+                  <MarkdownRenderer
+                    content={form.description}
+                    emptyText="Chưa có nội dung để xem trước. Chuyển sang Soạn thảo để nhập đề bài."
+                  />
+                </div>
+              )}
             </div>
           </div>
 

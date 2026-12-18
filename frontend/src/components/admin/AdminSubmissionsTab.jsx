@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { adminFetchSubmissions } from '../../api/client.js';
+import { adminDownloadSubmissionsCsv, adminFetchSubmissions } from '../../api/client.js';
 import { VerdictBadge } from '../StatusBadge.jsx';
 import { MdIcon } from '../MdIcon.jsx';
 import { MdDialog } from '../MdDialog.jsx';
 import { formatDateTime, formatExecutionTime, formatMemoryUsage } from '../../utils/format.js';
-import { exportSubmissionsToCsv } from '../../utils/csv.js';
 
 const STATUS_OPTIONS = ['', 'AC', 'WA', 'TLE', 'CE', 'RE', 'IE'];
 const PAGE_SIZE = 20;
@@ -19,6 +18,7 @@ export function AdminSubmissionsTab({ problems }) {
   });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState(null);
   const [problemFilter, setProblemFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -58,6 +58,24 @@ export function AdminSubmissionsTab({ problems }) {
   function handleStatusFilterChange(value) {
     setStatusFilter(value);
     setPage(1);
+  }
+
+  async function handleExportCsv() {
+    if (loading || exporting || totalItems === 0) {
+      return;
+    }
+    try {
+      setExporting(true);
+      setError(null);
+      await adminDownloadSubmissionsCsv({
+        problemId: problemFilter,
+        status: statusFilter,
+      });
+    } catch (err) {
+      setError(err.message || 'Không thể xuất file CSV');
+    } finally {
+      setExporting(false);
+    }
   }
 
   const totalItems = pagination.total ?? 0;
@@ -113,12 +131,22 @@ export function AdminSubmissionsTab({ problems }) {
         <div className="admin-row-actions">
           <button
             type="button"
-            disabled={loading || submissions.length === 0}
-            onClick={() => exportSubmissionsToCsv(submissions)}
+            disabled={loading || exporting || totalItems === 0}
+            onClick={handleExportCsv}
+            title="Xuất toàn bộ bản ghi khớp bộ lọc hiện tại ra file CSV"
             className="md-btn md-btn-tonal"
           >
-            <MdIcon name="download" size={18} />
-            <span>Xuất CSV</span>
+            {exporting ? (
+              <>
+                <MdIcon name="progress_activity" size={18} className="md-spin" />
+                <span>Đang xuất CSV...</span>
+              </>
+            ) : (
+              <>
+                <MdIcon name="download" size={18} />
+                <span>Xuất CSV ({totalItems})</span>
+              </>
+            )}
           </button>
           <button
             type="button"
